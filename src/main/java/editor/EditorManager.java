@@ -34,6 +34,9 @@ import java.util.Locale;
 
 import ui.OutlinePanel;
 
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+
 public class EditorManager {
 
 	private final JFrame parent;
@@ -220,7 +223,7 @@ public class EditorManager {
 
 		// Eigene, mitgelieferte Theme-XML im resources-Ordner (Klassenpfad-Wurzel),
 		// z.B. src/main/resources/fire.xml für das Fire-Theme (Dateiname wird
-			// klein geschrieben gesucht, damit "Fire" → "fire.xml" passt).
+		// klein geschrieben gesucht, damit "Fire" → "fire.xml" passt).
 		String resourcesRootFile = "/" + xmlName.toLowerCase(Locale.ROOT);
 		try (InputStream is = EditorManager.class.getResourceAsStream(resourcesRootFile)) {
 			if (is != null) {
@@ -434,6 +437,19 @@ public class EditorManager {
 			tabHeader.add(tabTitle, BorderLayout.CENTER);
 			tabHeader.add(rightPanel, BorderLayout.EAST);
 
+			// Klicks auf den eigenen Tab-Header müssen die Auswahl
+			// des zugehörigen Tabs selbst auslösen.
+			MouseAdapter selectTabListener = new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					editorTabs.setSelectedComponent(sp);
+				}
+			};
+
+			tabHeader.addMouseListener(selectTabListener);
+			tabTitle.addMouseListener(selectTabListener);
+			rightPanel.addMouseListener(selectTabListener);
+
 			closeBtn.addActionListener(e -> {
 					if (timerRef != null) timerRef.stop();
 
@@ -479,18 +495,18 @@ public class EditorManager {
 	*                Language-Server. Läuft für die Dateisprache bereits
 	*                einer, wird er sofort verwendet. Andernfalls startet
 	*                dieser Tab zunächst mit Wortvervollständigung (damit
-		*                der Editor sofort benutzbar bleibt) und LspManager
+	*                der Editor sofort benutzbar bleibt) und LspManager
 	*                besorgt/installiert und startet den passenden Server
 	*                vollautomatisch im Hintergrund (kein Eintragen eines
-		*                Kommandos nötig) - sobald er bereitsteht, wird dieser
+	*                Kommandos nötig) - sobald er bereitsteht, wird dieser
 	*                (und jeder andere offene) Tab derselben Sprache
 	*                automatisch auf LSP hochgestuft, siehe
 	*                upgradeTabsForLanguage().
 	*
 	* Eine bereits vorhandene AutoCompletion/LSP-Bindung für diesen Tab
 	* wird zuerst sauber entfernt (wichtig für refreshCompletionProviders,
-		* wenn der Nutzer den Modus zur Laufzeit umschaltet, und für das
-		* automatische Hochstufen nach erfolgreicher Bereitstellung).
+	* wenn der Nutzer den Modus zur Laufzeit umschaltet, und für das
+	* automatische Hochstufen nach erfolgreicher Bereitstellung).
 	*/
 	private void installCompletion(RTextScrollPane sp, RSyntaxTextArea textArea, File file, JButton manageWordsBtn) {
 		AutoCompletion oldAc = autoCompletions.remove(sp);
@@ -536,7 +552,7 @@ public class EditorManager {
 		// BLOCKIEREND (bis zu COMPLETION_TIMEOUT_MS) beim Language-Server-
 		// Prozess an - und zwar direkt auf dem EDT. Mit aktivierter
 		// Auto-Aktivierung würde das bei JEDEM Tastendruck (nach kurzer
-			// Pause) ausgelöst und die komplette Oberfläche kurz einfrieren;
+		// Pause) ausgelöst und die komplette Oberfläche kurz einfrieren;
 		// währenddessen aufgestaute Tastendrücke führten zu Anfragen mit
 		// veraltetem Cursor-Stand und damit zu unsinnigen Vorschlägen
 		// (z.B. bereits fertig getippte Wörter erneut). Daher bei LSP nur
@@ -640,7 +656,7 @@ public class EditorManager {
 	/**
 	* KeyListener, der im wortbasierten Modus neu getippte Wörter "lernt"
 	* und dem übergebenen Provider hinzufügt. Als benannte Klasse (statt
-		* anonym) implementiert, damit installCompletion()/refreshCompletionProviders()
+	* anonym) implementiert, damit installCompletion()/refreshCompletionProviders()
 	* eine ggf. vorhandene alte Instanz beim erneuten Aufbau zuverlässig
 	* per instanceof wiederfinden und entfernen kann.
 	*/
@@ -720,116 +736,116 @@ public class EditorManager {
 	// FORMAT – sprachspezifisch, Cursor-Position per Zeile+Spalte gesichert
 	// ─────────────────────────────────────────────────────────────────────────
 	// In EditorManager.java ersetzen:
-public void formatCurrentFile() {
-    Component tab = editorTabs.getSelectedComponent();
-    if (!(tab instanceof RTextScrollPane sp)) return;
+	public void formatCurrentFile() {
+		Component tab = editorTabs.getSelectedComponent();
+		if (!(tab instanceof RTextScrollPane sp)) return;
 
-    RSyntaxTextArea ta = (RSyntaxTextArea) sp.getTextArea();
-    File activeFile = getActiveFile();
+		RSyntaxTextArea ta = (RSyntaxTextArea) sp.getTextArea();
+		File activeFile = getActiveFile();
 
-    // Ruft jetzt direkt die neue Formatter-Klasse auf
-    Formatter.format(ta, activeFile);
+		// Ruft jetzt direkt die neue Formatter-Klasse auf
+		Formatter.format(ta, activeFile);
 
-    String fileName = activeFile != null ? activeFile.getName().toLowerCase() : "";
-    boolean isPython = fileName.endsWith(".py");
-    boolean isJavaLike = fileName.endsWith(".java") || fileName.endsWith(".c")
-            || fileName.endsWith(".cpp") || fileName.endsWith(".h") || fileName.endsWith(".hpp");
+		String fileName = activeFile != null ? activeFile.getName().toLowerCase() : "";
+		boolean isPython = fileName.endsWith(".py");
+		boolean isJavaLike = fileName.endsWith(".java") || fileName.endsWith(".c")
+		|| fileName.endsWith(".cpp") || fileName.endsWith(".h") || fileName.endsWith(".hpp");
 
-    consolePanel.log("[FORMAT] " + (isPython ? "Python" : isJavaLike ? "Java/C" : "Datei")
-        + " formatiert.\n", Color.GREEN);
-}
-
-
-// ── Hilfsmethoden ─────────────────────────────────────────────────────────
-
-/** Entfernt nur Whitespace am Zeilenende (rechts), lässt Einrückung links. */
-private static String trimRight(String s) {
-	int end = s.length();
-	while (end > 0 && Character.isWhitespace(s.charAt(end - 1))) end--;
-	return s.substring(0, end);
-}
-
-/** Expandiert führende Tabs zu Spaces (für Python-Normalisierung). */
-private static String expandLeadingTabs(String line, int tabSize) {
-	if (line.isEmpty() || line.charAt(0) == ' ') return line; // Häufigster Fall: bereits Spaces
-	StringBuilder sb = new StringBuilder(line.length() + 16);
-	int col = 0;
-	int i   = 0;
-	// Nur den führenden Whitespace-Bereich verarbeiten
-	while (i < line.length()) {
-		char c = line.charAt(i);
-		if (c == '\t') {
-			int spaces = tabSize - (col % tabSize);
-			sb.append(" ".repeat(spaces));
-			col += spaces;
-			i++;
-		} else if (c == ' ') {
-			sb.append(' ');
-			col++;
-			i++;
-		} else {
-			// Rest der Zeile unverändert anhängen
-			sb.append(line, i, line.length());
-			break;
-		}
-	}
-	return sb.toString();
-}
-
-/** Entfernt nur Trailing-Whitespace, keine sonstige Formatierung. */
-private static String stripTrailingWhitespace(String code) {
-	String[] lines = code.split("\n", -1);
-	StringBuilder result = new StringBuilder(code.length());
-	for (int i = 0; i < lines.length; i++) {
-		result.append(trimRight(lines[i]));
-		if (i < lines.length - 1) result.append("\n");
-	}
-	return result.toString();
-}
-
-public File getActiveFile() {
-
-	Component tab = editorTabs.getSelectedComponent();
-	return tab != null ? openFiles.get(tab) : null;
-}
-
-private DefaultCompletionProvider createCompletionProvider(RSyntaxTextArea textArea) {
-	DefaultCompletionProvider provider = new DefaultCompletionProvider();
-	Set<String> seen = new HashSet<>();
-
-	for (String kw : new String[]{"public", "private", "static", "void", "class", "import",
-			"String", "int", "boolean", "new", "return"}) {
-		if (seen.add(kw)) provider.addCompletion(new BasicCompletion(provider, kw));
+		consolePanel.log("[FORMAT] " + (isPython ? "Python" : isJavaLike ? "Java/C" : "Datei")
+			+ " formatiert.\n", Color.GREEN);
 	}
 
-	String content = textArea.getText();
-	if (content != null && !content.isEmpty()) {
-		for (String token : content.split("[^\\w]+")) {
-			if (token.length() > TIDEProperties.AUTOCOMPLETE_MIN_LEN && seen.add(token)) {
-				provider.addCompletion(new BasicCompletion(provider, token));
+
+	// ── Hilfsmethoden ─────────────────────────────────────────────────────────
+
+	/** Entfernt nur Whitespace am Zeilenende (rechts), lässt Einrückung links. */
+	private static String trimRight(String s) {
+		int end = s.length();
+		while (end > 0 && Character.isWhitespace(s.charAt(end - 1))) end--;
+		return s.substring(0, end);
+	}
+
+	/** Expandiert führende Tabs zu Spaces (für Python-Normalisierung). */
+	private static String expandLeadingTabs(String line, int tabSize) {
+		if (line.isEmpty() || line.charAt(0) == ' ') return line; // Häufigster Fall: bereits Spaces
+		StringBuilder sb = new StringBuilder(line.length() + 16);
+		int col = 0;
+		int i   = 0;
+		// Nur den führenden Whitespace-Bereich verarbeiten
+		while (i < line.length()) {
+			char c = line.charAt(i);
+			if (c == '\t') {
+				int spaces = tabSize - (col % tabSize);
+				sb.append(" ".repeat(spaces));
+				col += spaces;
+				i++;
+			} else if (c == ' ') {
+				sb.append(' ');
+				col++;
+				i++;
+			} else {
+				// Rest der Zeile unverändert anhängen
+				sb.append(line, i, line.length());
+				break;
 			}
 		}
+		return sb.toString();
 	}
 
-	return provider;
-}
-
-private void onFileOpened(File file) {
-	if (file == null) return;
-
-	String fileName = file.getName().toLowerCase(Locale.ROOT);
-
-	if (fileName.endsWith(".py")) {
-		mainWindow.setSelectedMode(MainWindow.MODE_PYTHON);
-	} else if (fileName.endsWith(".java")) {
-		mainWindow.setSelectedMode(MainWindow.MODE_JAVA);
-	} else if (fileName.endsWith(".c")) {
-		mainWindow.setSelectedMode(MainWindow.MODE_C);
-	} else if (fileName.endsWith(".cpp")) {
-		mainWindow.setSelectedMode(MainWindow.MODE_CPP);
-	} else if (fileName.endsWith(".bat") || fileName.endsWith(".cmd")) {
-		mainWindow.setSelectedMode(MainWindow.MODE_BATCH);
+	/** Entfernt nur Trailing-Whitespace, keine sonstige Formatierung. */
+	private static String stripTrailingWhitespace(String code) {
+		String[] lines = code.split("\n", -1);
+		StringBuilder result = new StringBuilder(code.length());
+		for (int i = 0; i < lines.length; i++) {
+			result.append(trimRight(lines[i]));
+			if (i < lines.length - 1) result.append("\n");
+		}
+		return result.toString();
 	}
-}
+
+	public File getActiveFile() {
+
+		Component tab = editorTabs.getSelectedComponent();
+		return tab != null ? openFiles.get(tab) : null;
+	}
+
+	private DefaultCompletionProvider createCompletionProvider(RSyntaxTextArea textArea) {
+		DefaultCompletionProvider provider = new DefaultCompletionProvider();
+		Set<String> seen = new HashSet<>();
+
+		for (String kw : new String[]{"public", "private", "static", "void", "class", "import",
+				"String", "int", "boolean", "new", "return"}) {
+			if (seen.add(kw)) provider.addCompletion(new BasicCompletion(provider, kw));
+		}
+
+		String content = textArea.getText();
+		if (content != null && !content.isEmpty()) {
+			for (String token : content.split("[^\\w]+")) {
+				if (token.length() > TIDEProperties.AUTOCOMPLETE_MIN_LEN && seen.add(token)) {
+					provider.addCompletion(new BasicCompletion(provider, token));
+				}
+			}
+		}
+
+		return provider;
+	}
+
+	private void onFileOpened(File file) {
+		if (file == null) return;
+
+		String fileName = file.getName().toLowerCase(Locale.ROOT);
+
+		if (fileName.endsWith(".py")) {
+			mainWindow.setSelectedMode(MainWindow.MODE_PYTHON);
+		} else if (fileName.endsWith(".java")) {
+			mainWindow.setSelectedMode(MainWindow.MODE_JAVA);
+		} else if (fileName.endsWith(".c")) {
+			mainWindow.setSelectedMode(MainWindow.MODE_C);
+		} else if (fileName.endsWith(".cpp")) {
+			mainWindow.setSelectedMode(MainWindow.MODE_CPP);
+		} else if (fileName.endsWith(".bat") || fileName.endsWith(".cmd")) {
+			mainWindow.setSelectedMode(MainWindow.MODE_BATCH);
+		}
+	}
 
 }
