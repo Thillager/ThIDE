@@ -11,18 +11,19 @@ import java.awt.*;
 public class ThIDE {
 
 	public static void main(String[] args) {
+    String os = System.getProperty("os.name", "").toLowerCase();
 
-		try {
-			Toolkit.getDefaultToolkit().getDesktopProperty("awt.appID");
-			System.setProperty("sun.awt.warmup", "false");
-			// Setze hier einen eindeutigen Namen für deine App (z.B. "Thillager.ThIDE.4.7")
-			Class<?> shellClass = Class.forName("com.sun.jna.platform.win32.Shell32");
-			// Alternativ über jni/jna falls im Projekt, ansonsten reicht oft der obige jpackage-Wrapper
-		} catch (Exception e) {
-			// Ignorieren auf Linux/Mac
-		}
-
-		String os = System.getProperty("os.name", "").toLowerCase();
+    try {
+        Toolkit.getDefaultToolkit().getDesktopProperty("awt.appID");
+        System.setProperty("sun.awt.warmup", "false");
+        
+        // WICHTIG: Shell32 nur laden, wenn das Betriebssystem Windows ist!
+        if (os.contains("win")) {
+            Class.forName("com.sun.jna.platform.win32.Shell32");
+        }
+    } catch (Throwable t) {
+        // 'Throwable' fängt im Gegensatz zu 'Exception' auch LinkageError/UnsatisfiedLinkError ab
+    }
 
 		// ── 1. HARDWARE-BESCHLEUNIGUNG ──────────────────────────────────────
 		// Moegliche Werte: "auto" | "on" | "off"
