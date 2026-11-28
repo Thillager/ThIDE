@@ -548,19 +548,13 @@ public class EditorManager {
 
 		AutoCompletion ac = new AutoCompletion(provider);
 		ac.setAutoCompleteSingleChoices(false);
-		// Bei LSP-Vervollständigung fragt getCompletionsImpl() synchron und
-		// BLOCKIEREND (bis zu COMPLETION_TIMEOUT_MS) beim Language-Server-
-		// Prozess an - und zwar direkt auf dem EDT. Mit aktivierter
-		// Auto-Aktivierung würde das bei JEDEM Tastendruck (nach kurzer
-		// Pause) ausgelöst und die komplette Oberfläche kurz einfrieren;
-		// währenddessen aufgestaute Tastendrücke führten zu Anfragen mit
-		// veraltetem Cursor-Stand und damit zu unsinnigen Vorschlägen
-		// (z.B. bereits fertig getippte Wörter erneut). Daher bei LSP nur
-		// auf explizites Strg+Leer reagieren - dort ist eine kurze
-		// Wartezeit erwartbar und unproblematisch.
-		boolean isLspBacked = provider instanceof LspCompletionProvider;
-		ac.setAutoActivationEnabled(!isLspBacked);
+		// Auch LSP-Vorschläge automatisch beim Tippen anzeigen.
+		// Die Anfrage ist zeitlich begrenzt (300 ms) und wird durch die
+		// Auto-Aktivierungsverzögerung gebündelt. AutoCompletion wird
+		// ausschließlich hier verwaltet – nicht zusätzlich im Provider.
+		ac.setAutoActivationEnabled(true);
 		ac.setAutoActivationDelay(TIDEPreferences.getAutocompleteDelay());
+		ac.setShowDescWindow(true);
 		ac.install(textArea);
 		autoCompletions.put(sp, ac);
 	}

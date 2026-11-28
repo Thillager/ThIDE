@@ -5,6 +5,7 @@ import org.fife.ui.autocomplete.Completion;
 import org.fife.ui.autocomplete.DefaultCompletionProvider;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -30,8 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class LspCompletionProvider extends DefaultCompletionProvider {
 
-    private static final long COMPLETION_TIMEOUT_MS = 800;
-    private static final int  CHANGE_DEBOUNCE_MS    = 300;
+    private static final long COMPLETION_TIMEOUT_MS = 300;
+    private static final int  CHANGE_DEBOUNCE_MS    = 100;
 
     private final LspClient client;
     private final RSyntaxTextArea textArea;
@@ -68,15 +69,35 @@ public class LspCompletionProvider extends DefaultCompletionProvider {
     protected List<Completion> getCompletionsImpl(JTextComponent comp) {
         if (closed || !client.isAlive()) return Collections.emptyList();
 
-        // Falls noch eine Änderung im Debounce-Timer wartet, JETZT sofort
-        // synchron nachholen. Sonst fragen wir den Server nach Vorschlägen
-        // für eine Cursor-Position, die er (mit seinem veralteten
-        // Dokumentstand) noch gar nicht kennt - das führt zu unsinnigen
-        // Vorschlägen (z.B. bereits getippte Wörter erneut) oder leeren
-        // Ergebnissen, wenn Strg+Leer kurz nach dem Tippen gedrückt wird.
+        // FIX Bug 5: debounceTimer ist ein javax.swing.Timer und darf nur auf
+        // dem EDT gestoppt werden. getCompletionsImpl() wird vom AutoCompletion-
+        // Hintergrund-Thread aufgerufen. Der ursprüngliche Code rief
+        // debounceTimer.stop() direkt von diesem Thread aus auf, was nicht
+        // thread-sicher ist.
+        //
+        // Korrektur: invokeAndWait synchronisiert auf den EDT, prüft dort
+        // atomar ob der Timer noch läuft, und stoppt+flusht ihn wenn nötig.
+        // Da getCompletionsImpl() ohnehin auf requestCompletions() blockiert
+        // (bis zu COMPLETION_TIMEOUT_MS), ist der invokeAndWait-Overhead
+        // hier vernachlässigbar.
         if (debounceTimer.isRunning()) {
-            debounceTimer.stop();
-            pushChange();
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    // Erneute Prüfung auf dem EDT nötig: Der Timer könnte zwischen
+                    // dem isRunning()-Check oben und dem invokeAndWait() gefeuert
+                    // und sich selbst gestoppt haben.
+                    if (debounceTimer.isRunning()) {
+                        debounceTimer.stop();
+                        pushChange();
+                    }
+                });
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return Collections.emptyList();
+            } catch (java.lang.reflect.InvocationTargetException ex) {
+                // pushChange() hat geworfen – sicher zurückfallen
+                return Collections.emptyList();
+            }
         }
 
         int line;
@@ -97,6 +118,19 @@ public class LspCompletionProvider extends DefaultCompletionProvider {
             String text = insertText != null ? String.valueOf(insertText)
                         : label != null       ? String.valueOf(label)
                         : null;
+
+            Object textEditObj = item.get("textEdit");
+            if (textEditObj instanceof Map<?, ?> textEdit) {
+                Object newText = textEdit.get("newText");
+                if (newText != null) text = String.valueOf(newText);
+            }
+
+            // BasicCompletion kann keine LSP-Snippet-Platzhalter auswerten.
+            if (text != null && text.contains("${")) {
+                text = text.replaceAll("\\$\\{[0-9]+:([^}]+)}", "$1")
+                           .replaceAll("\\$\\{[0-9]+}", "")
+                           .replace("$0", "");
+            }
             if (text == null || text.isBlank()) continue;
 
             Object detailObj = item.get("detail");

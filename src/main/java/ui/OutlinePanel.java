@@ -31,6 +31,11 @@ public class OutlinePanel extends JPanel {
     private final DefaultMutableTreeNode root;
     private final JLabel titleLabel;
     private final JScrollPane scrollPane;
+
+    // Die beiden geforderten Unter-Panels
+    private final JPanel contentPanel;
+    private final JPanel buttonPanel;
+
     private RSyntaxTextArea currentEditor;
     private boolean collapsed = false;
     private String currentFileName;
@@ -40,22 +45,35 @@ public class OutlinePanel extends JPanel {
         setOpaque(false);
         setPreferredSize(new Dimension(200, 0));
 
-        // Header
+        // ==========================================
+        // 1. UNTER-PANEL: INHALT (Baum, Titel, X-Button)
+        // ==========================================
+        contentPanel = new JPanel(new BorderLayout()) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setColor(new Color(25, 25, 26, 80));
+                g2.fillRect(0, 0, getWidth(), getHeight());
+                g2.dispose();
+            }
+        };
+        contentPanel.setOpaque(false);
+
+        // Header für das Inhalts-Panel
         titleLabel = new JLabel("  OUTLINE");
         titleLabel.setForeground(new Color(187, 187, 187));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 11f));
         titleLabel.setBorder(new EmptyBorder(8, 6, 8, 6));
         titleLabel.setOpaque(false);
 
-        JButton toggleBtn = new JButton("⊟");
-        toggleBtn.setForeground(new Color(187, 187, 187));
-        toggleBtn.setOpaque(false);
-        toggleBtn.setContentAreaFilled(false);
-        toggleBtn.setBorderPainted(false);
-        toggleBtn.setFocusPainted(false);
-        toggleBtn.setFont(toggleBtn.getFont().deriveFont(13f));
-        toggleBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        toggleBtn.setToolTipText("Outline ein-/ausblenden");
+        JButton closeBtn = new JButton("✕");
+        closeBtn.setForeground(new Color(187, 187, 187));
+        closeBtn.setOpaque(false);
+        closeBtn.setContentAreaFilled(false);
+        closeBtn.setBorderPainted(false);
+        closeBtn.setFocusPainted(false);
+        closeBtn.setFont(closeBtn.getFont().deriveFont(11f));
+        closeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        closeBtn.setToolTipText("Outline ausblenden");
 
         JPanel header = new JPanel(new BorderLayout()) {
             @Override protected void paintComponent(Graphics g) {
@@ -67,8 +85,8 @@ public class OutlinePanel extends JPanel {
         };
         header.setOpaque(false);
         header.add(titleLabel, BorderLayout.CENTER);
-        header.add(toggleBtn, BorderLayout.EAST);
-        add(header, BorderLayout.NORTH);
+        header.add(closeBtn, BorderLayout.EAST);
+        contentPanel.add(header, BorderLayout.NORTH);
 
         // Tree
         root = new DefaultMutableTreeNode("root");
@@ -84,7 +102,6 @@ public class OutlinePanel extends JPanel {
 
         tree.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                // Hier wurde 'e' hinzugefügt, um die Koordinaten zu übergeben
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     jumpToSelected(e); 
                 }
@@ -92,7 +109,6 @@ public class OutlinePanel extends JPanel {
         });
         tree.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override public void keyPressed(java.awt.event.KeyEvent e) {
-                // Nutzt die parameterlose Variante für Tastatursteuerung
                 if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER) {
                     jumpToSelected();
                 }
@@ -104,27 +120,72 @@ public class OutlinePanel extends JPanel {
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         scrollPane.getVerticalScrollBar().setPreferredSize(new Dimension(6, 0));
-        add(scrollPane, BorderLayout.CENTER);
+        contentPanel.add(scrollPane, BorderLayout.CENTER);
 
-        // Toggle
-        toggleBtn.addActionListener(e -> {
-            collapsed = !collapsed;
-            scrollPane.setVisible(!collapsed);
-            toggleBtn.setText(collapsed ? "⊞" : "⊟");
-            setPreferredSize(new Dimension(collapsed ? 24 : 200, 0));
-            revalidate();
-            repaint();
-            Container p = getParent();
-            if (p instanceof JSplitPane split) {
-                split.setDividerLocation(collapsed ? 1.0 : 0.8);
+
+        // ==========================================
+        // 2. UNTER-PANEL: KNOPF (Enthält den Einblend-Button)
+        // ==========================================
+        buttonPanel = new JPanel(new GridBagLayout()) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setColor(new Color(25, 25, 26, 80));
+                g2.fillRect(0, 0, getWidth(), getHeight());
+                g2.dispose();
             }
-        });
+        };
+        buttonPanel.setOpaque(false);
+
+        JButton expandBtn = new JButton("⊞");
+        expandBtn.setForeground(new Color(187, 187, 187));
+        expandBtn.setOpaque(false);
+        expandBtn.setContentAreaFilled(false);
+        expandBtn.setBorderPainted(false);
+        expandBtn.setFocusPainted(false);
+        expandBtn.setFont(expandBtn.getFont().deriveFont(13f));
+        expandBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        expandBtn.setToolTipText("Outline einblenden");
+        buttonPanel.add(expandBtn);
+
+        // Beide Unter-Panels dem Hauptpanel hinzufügen
+        add(contentPanel, BorderLayout.CENTER);
+        add(buttonPanel, BorderLayout.EAST);
+
+        // Initialer Zustand: Inhalt an, Button-Panel unsichtbar
+        buttonPanel.setVisible(false);
+
+        // Button-Listener zur Steuerung
+        closeBtn.addActionListener(e -> setCollapsed(true));
+        expandBtn.addActionListener(e -> setCollapsed(false));
+    }
+
+    /**
+     * Schaltet zwischen eingeklapptem (nur Knopf) und ausgeklapptem Zustand um.
+     */
+    public void setCollapsed(boolean collapse) {
+        this.collapsed = collapse;
+        
+        contentPanel.setVisible(!collapse);
+        buttonPanel.setVisible(collapse);
+        
+        setPreferredSize(new Dimension(collapse ? 28 : 200, 0));
+        revalidate();
+        repaint();
+        
+        Container p = getParent();
+        if (p instanceof JSplitPane split) {
+            split.setDividerLocation(collapse ? 1.0 : 0.8);
+        }
+    }
+
+    public boolean isCollapsed() {
+        return collapsed;
     }
 
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setColor(new Color(25, 25, 26, 80)); // niedrig = durchsichtiger
+        g2.setColor(new Color(25, 25, 26, 80));
         g2.fillRect(0, 0, getWidth(), getHeight());
         g2.dispose();
     }
@@ -297,7 +358,6 @@ public class OutlinePanel extends JPanel {
         };
     }
 
-    // NEU: Die parameterlose Variante für Tastatur-Fokus (Enter-Taste)
     private void jumpToSelected() {
         if (currentEditor == null) return;
 
@@ -319,7 +379,6 @@ public class OutlinePanel extends JPanel {
         }
     }
 
-    // Für Mausklicks (Nutzt Koordinaten, um den Knoten nach dem Refresh zu fangen)
     private void jumpToSelected(MouseEvent e) {
         if (currentEditor == null) return;
 
@@ -336,7 +395,6 @@ public class OutlinePanel extends JPanel {
         }
     }
 
-    // Der eigentliche Editor-Sprung, zentral für Maus und Tastatur
     private void executeJump(OutlineNode node) {
         String code = currentEditor.getText();
         int pos = node.offset();
@@ -350,11 +408,10 @@ public class OutlinePanel extends JPanel {
                 currentEditor.scrollRectToVisible(rect);
             } catch (Exception e) {
             	e.printStackTrace();
-            	}
+            }
         }
     }
 
-    // Hilfsmethode, um ein Element nach dem Refresh im Baum wiederzufinden (für ENTER)
     private DefaultMutableTreeNode findNodeByObject(DefaultMutableTreeNode parent, Object obj) {
         if (parent.getUserObject() != null && parent.getUserObject().toString().equals(obj.toString())) {
             return parent;

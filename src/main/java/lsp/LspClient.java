@@ -67,9 +67,24 @@ public class LspClient {
 
     // ── Lebenszyklus ─────────────────────────────────────────────────────
 
+    /**
+     * Startet den Server-Prozess und führt den LSP-Initialisierungs-Handshake durch.
+     *
+     * @throws IOException wenn der Prozess nicht gestartet werden konnte ODER
+     *                     wenn der initialize-Handshake fehlgeschlagen ist (Timeout,
+     *                     Protokollfehler). In diesem Fall ist alive=false gesetzt und
+     *                     der Aufrufer darf den Client nicht verwenden.
+     *
+     * FIX Bug 1 + Bug 2: initialize() wirft jetzt bei Fehler eine IOException, statt
+     * still zurückzukehren. Dadurch kann provisionAndStart() in LspManager einen
+     * fehlgeschlagenen Client korrekt als null zurückgeben, anstatt ihn fälschlich
+     * als "bereit" zu veröffentlichen. alive wird vor dem Wurf auf false gesetzt,
+     * sodass isAlive() nach einem fehlgeschlagenen Start zuverlässig false liefert.
+     */
     public void start() throws IOException {
         List<String> parts = commandParts;
-        if (parts == null || parts.isEmpty()) throw new IOException("Kein Start-Kommando für Language-Server '" + languageId + "' konfiguriert.");
+        if (parts == null || parts.isEmpty())
+            throw new IOException("Kein Start-Kommando für Language-Server '" + languageId + "' konfiguriert.");
 
         ProcessBuilder pb = new ProcessBuilder(parts);
         if (rootDir != null && rootDir.isDirectory()) pb.directory(rootDir);
@@ -85,7 +100,7 @@ public class LspClient {
         stderrThread.setDaemon(true);
         stderrThread.start();
 
-        initialize();
+        initialize(); // throws IOException on failure — propagates to caller
     }
 
     public void shutdown() {
@@ -133,22 +148,74 @@ public class LspClient {
         return result;
     }
 
-    private void initialize() {
+    /**
+     * Führt den LSP-Initialisierungs-Handshake durch.
+     *
+     * JDT LS ist eine vollständige OSGi-Anwendung. Beim allerersten Kaltstart
+     * (leerer Maven/Gradle-Cache, langsame Festplatte) kann der Server
+     * realistisch 90–150 Sekunden brauchen, bevor er auf "initialize"
+     * antwortet. 45 Sekunden waren daher zu kurz.
+     *
+     * Strategie: Gesamttimeout 3 Minuten, aufgeteilt in 15-Sekunden-Scheiben.
+     * Nach jeder Scheibe ohne Antwort wird ein Fortschrittshinweis geloggt,
+     * damit der Nutzer sieht, dass der Server noch arbeitet und nicht
+     * eingefroren ist. Sobald die Antwort eintrifft (egal wie früh), wird
+     * sofort mit "initialized" geantwortet und die Schleife verlassen.
+     *
+     * FIX Bug 1 + Bug 2: Wirft IOException bei echtem Fehler (Prozess tot,
+     * Protokollfehler, Gesamttimeout überschritten). Setzt alive=false vor
+     * dem Wurf, damit isAlive() zuverlässig false liefert.
+     */
+    private void initialize() throws IOException {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("processId", (double) ProcessHandle.current().pid());
         params.put("capabilities", new LinkedHashMap<>());
         params.put("rootUri", rootDir != null ? rootDir.toURI().toString() : null);
-        try {
-            // JDT LS ist eine vollständige OSGi-Anwendung und kann beim
-            // (Kalt-)Start realistisch 10-30+ Sekunden brauchen - 6s war zu knapp.
-            sendRequest("initialize", params).get(45, TimeUnit.SECONDS);
-            sendNotification("initialized", new LinkedHashMap<>());
-        } catch (TimeoutException ex) {
-            log("Initialisierung fehlgeschlagen: Der Language-Server hat innerhalb von 45s nicht geantwortet (Kaltstart kann bei JDT LS länger dauern).", Color.RED);
-        } catch (Exception ex) {
-            String msg = ex.getMessage();
-            log("Initialisierung fehlgeschlagen: " + (msg != null ? msg : ex.getClass().getSimpleName()), Color.RED);
+
+        final int PING_INTERVAL_S = 15;
+        final int MAX_WAIT_S      = 180;
+
+        CompletableFuture<Object> future = sendRequest("initialize", params);
+
+        int waited = 0;
+        while (waited < MAX_WAIT_S) {
+            int slice = Math.min(PING_INTERVAL_S, MAX_WAIT_S - waited);
+            try {
+                future.get(slice, TimeUnit.SECONDS);
+                // Antwort erhalten – Handshake abschließen und fertig.
+                sendNotification("initialized", new LinkedHashMap<>());
+                return;
+            } catch (TimeoutException ex) {
+                waited += slice;
+                if (waited < MAX_WAIT_S) {
+                    // Prozess noch am Leben? Wenn nicht, sofort abbrechen.
+                    if (!process.isAlive()) break;
+                    log("Warte auf Language-Server-Start … (" + waited + "s / " + MAX_WAIT_S + "s)", Color.ORANGE);
+                }
+                // Äußere Schleife läuft weiter bis MAX_WAIT_S erreicht ist.
+            } catch (Exception ex) {
+                // Protokollfehler oder future wurde via cancel() abgebrochen.
+                alive = false;
+                String msg = "Initialisierung fehlgeschlagen: "
+                        + (ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                log(msg, Color.RED);
+                throw new IOException(msg, ex);
+            }
         }
+
+        // Gesamttimeout abgelaufen oder Prozess gestorben.
+        alive = false;
+        String reason;
+        if (process.isAlive()) {
+            reason = "Der Language-Server hat innerhalb von " + MAX_WAIT_S + "s nicht geantwortet.";
+        } else {
+            int exitCode = process.exitValue();
+            reason = "Der Language-Server-Prozess ist unerwartet beendet worden (Exit-Code " + exitCode + "). "
+                   + "Prüfe die obigen Fehlermeldungen (orange) auf den genauen Absturzgrund.";
+        }
+        String msg = "Initialisierung fehlgeschlagen: " + reason;
+        log(msg, Color.RED);
+        throw new IOException(msg);
     }
 
     // ── JSON-RPC ─────────────────────────────────────────────────────────
@@ -346,16 +413,44 @@ public class LspClient {
         return Collections.emptyList();
     }
 
-    private void drainStderr() {
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
-            while (r.readLine() != null) {
-                // Server-Debugausgaben werden bewusst nicht in die
-                // TIDE-Konsole gespiegelt, um sie nicht mit LSP-internem
-                // Rauschen zuzumüllen.
-            }
-        } catch (IOException e) {
-        	e.printStackTrace();
+   private void drainStderr() {
+    try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+        String line;
+        while ((line = r.readLine()) != null) {
+            // Ungefiltert jede Zeile ausgeben, um den wahren Absturzgrund zu sehen
+            log("» " + line, Color.ORANGE);
         }
+    } catch (IOException e) {
+        // Prozess beendet — ignorieren
+    }
+}
+
+    /**
+     * Gibt true zurück für stderr-Zeilen, die auf einen echten Fehler
+     * hinweisen (Exceptions, Fehlermeldungen, Warnungen), und false für
+     * reines JDT-LS-Start-Rauschen (OSGi-Bundles, Info-Logs, …).
+     */
+    private static boolean isSignificantStderr(String line) {
+        if (line == null || line.isBlank()) return false;
+
+        // Harmlose Warnungen herausfiltern, die beim normalen Start erscheinen
+        // und den Nutzer unnötig beunruhigen würden.
+        if (line.contains("incubator modules"))          return false; // "WARNING: Using incubator modules: jdk.incubator.vector"
+        if (line.contains("--add-opens"))                return false; // JVM-interne Zugriffshinweise
+        if (line.contains("Picked up _JAVA_OPTIONS"))    return false; // Umgebungsvariablen-Echo
+
+        String low = line.toLowerCase();
+        return low.contains("error")
+            || low.contains("exception")
+            || low.contains("warn")
+            || low.contains("failed")
+            || low.contains("could not")
+            || low.contains("unable")
+            || low.contains("unsupported")
+            || low.contains("java.lang")
+            || low.contains("at com.")
+            || low.contains("at org.")
+            || low.contains("at java.");
     }
 
     private void log(String msg, Color color) {

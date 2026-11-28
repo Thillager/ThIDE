@@ -43,6 +43,14 @@ public final class LspManager {
     private final Map<String, LspClient> clients = new ConcurrentHashMap<>();
     private final Map<String, CompletableFuture<LspClient>> provisioning = new ConcurrentHashMap<>();
 
+    /**
+     * FIX Bug 4: Volatile flag gesetzt während shutdownAll() läuft.
+     * Verhindert, dass ein gleichzeitig fertigwerdendes provisionAndStart()
+     * einen neuen Client in die (gerade geleerte) clients-Map einträgt,
+     * der dann nie mehr erreichbar wäre und als Zombie-Prozess läuft.
+     */
+    private volatile boolean shuttingDown = false;
+
     private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "LSP-Provisioner");
         t.setDaemon(true);
@@ -68,6 +76,9 @@ public final class LspManager {
      * Vervollständigungsmodus.
      */
     public void requestAsync(String languageId, File rootDir, ConsolePanel consolePanel, Consumer<LspClient> onReady) {
+        // FIX Bug 4: Keine neuen Anfragen annehmen, während shutdownAll läuft.
+        if (shuttingDown) return;
+
         LspClient existing = clients.get(languageId);
         if (existing != null && existing.isAlive()) {
             SwingUtilities.invokeLater(() -> onReady.accept(existing));
@@ -79,14 +90,38 @@ public final class LspManager {
 
         future.whenComplete((client, error) -> {
             provisioning.remove(languageId);
+
+            // FIX Bug 4: Falls shutdownAll() während der Bereitstellung gerufen
+            // wurde, den soeben gestarteten Client sofort wieder beenden und
+            // nicht in die clients-Map eintragen.
+            if (shuttingDown) {
+                if (client != null) client.shutdown();
+                return;
+            }
+
             if (client != null && client.isAlive()) {
                 clients.put(languageId, client);
                 SwingUtilities.invokeLater(() -> onReady.accept(client));
+            } else {
+                // FIX Bug 3: Klaren Hinweis ausgeben, dass und wie ein erneuter
+                // Versuch ausgelöst werden kann. Ohne diesen Hinweis bemerkt der
+                // Nutzer nicht, dass er im Wortvervollständigungs-Modus verblieben
+                // ist, und weiß nicht, was er tun soll.
+                if (consolePanel != null) {
+                    consolePanel.log(
+                        "[LSP] Bereitstellung des Language-Servers für '" + languageId + "' fehlgeschlagen. "
+                        + "Datei schließen und erneut öffnen, um es noch einmal zu versuchen.\n",
+                        Color.ORANGE);
+                }
             }
         });
     }
 
     private LspClient provisionAndStart(String languageId, File rootDir, ConsolePanel consolePanel) {
+        // FIX Bug 4: Abbruch, falls shutdownAll() bereits aufgerufen wurde,
+        // während dieser Thread auf den Thread-Pool gewartet hat.
+        if (shuttingDown) return null;
+
         List<String> command = switch (languageId) {
             case "java"   -> LspProvisioner.ensureJava(consolePanel);
             case "python" -> LspProvisioner.ensurePython(consolePanel);
@@ -96,30 +131,41 @@ public final class LspManager {
 
         try {
             LspClient client = new LspClient(languageId, command, rootDir, consolePanel);
-            client.start();
+            client.start(); // wirft IOException bei fehlgeschlagenem Handshake
             if (consolePanel != null) {
                 consolePanel.log("[LSP] Language-Server für '" + languageId + "' bereit.\n", Color.CYAN);
             }
             return client;
         } catch (Exception ex) {
-            if (consolePanel != null) {
-                consolePanel.log("[LSP] Start des Language-Servers für '" + languageId
-                    + "' fehlgeschlagen: " + ex.getMessage() + "\n", Color.RED);
-            }
+            // LspClient.initialize() hat den genauen Grund bereits geloggt.
+            // Hier kein weiteres Log, damit die Meldung nicht doppelt erscheint.
+            // whenComplete() gibt anschließend den Retry-Hinweis aus.
             return null;
         }
     }
 
-    /** Beendet sofort alle laufenden Language-Server-Prozesse und bricht laufende Beschaffungen ab. */
+    /**
+     * Beendet sofort alle laufenden Language-Server-Prozesse und bricht
+     * laufende Beschaffungen ab.
+     *
+     * FIX Bug 4: shuttingDown-Flag verhindert, dass gleichzeitig
+     * fertigwerdende provisionAndStart()-Aufrufe neue Clients in die
+     * bereits geleerte Map eintragen.
+     */
     public synchronized void shutdownAll() {
-        for (LspClient client : clients.values()) {
-            client.shutdown();
+        shuttingDown = true;
+        try {
+            for (LspClient client : clients.values()) {
+                client.shutdown();
+            }
+            clients.clear();
+            for (CompletableFuture<LspClient> f : provisioning.values()) {
+                f.cancel(true);
+            }
+            provisioning.clear();
+        } finally {
+            shuttingDown = false;
         }
-        clients.clear();
-        for (CompletableFuture<LspClient> f : provisioning.values()) {
-            f.cancel(true);
-        }
-        provisioning.clear();
     }
 
     public boolean hasActiveClients() {
