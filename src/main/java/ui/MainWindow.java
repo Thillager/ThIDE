@@ -33,6 +33,8 @@ import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.jar.JarEntry;
+
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 import java.util.Locale;
