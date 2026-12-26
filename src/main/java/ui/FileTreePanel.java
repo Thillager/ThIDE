@@ -63,11 +63,16 @@ public class FileTreePanel extends JScrollPane {
 				@Override
 				public void mouseClicked(MouseEvent me) {
 					if (me.getClickCount() == 2) {
-						DefaultMutableTreeNode node =
-						(DefaultMutableTreeNode) fileTree.getLastSelectedPathComponent();
-						if (node != null && node.getUserObject() instanceof FileNode) {
-							File selectedFile = ((FileNode) node.getUserObject()).getFile();
-							if (selectedFile.isFile()) onFileOpen.accept(selectedFile);
+						TreePath tp = getRowPathAtFullWidth(me.getX(), me.getY());
+						if (tp != null) {
+							fileTree.setSelectionPath(tp);
+							DefaultMutableTreeNode node = (DefaultMutableTreeNode) tp.getLastPathComponent();
+							if (node.getUserObject() instanceof FileNode fn) {
+								File selectedFile = fn.getFile();
+								if (selectedFile.isFile()) {
+									onFileOpen.accept(selectedFile);
+								}
+							}
 						}
 					}
 				}
@@ -147,7 +152,7 @@ public class FileTreePanel extends JScrollPane {
 
 	public void showFileTreePopup(MouseEvent me, File currentProjectFolder, Runnable refreshCallback) {
 		JPopupMenu popup = new JPopupMenu();
-		TreePath path = fileTree.getPathForLocation(me.getX(), me.getY());
+		TreePath path = getRowPathAtFullWidth(me.getX(), me.getY());
 
 		JMenuItem neuDatei      = new JMenuItem(LanguageManager.t("neuDatei"));
 		JMenuItem neuOrdner     = new JMenuItem(LanguageManager.t("neuOrdner"));
@@ -283,56 +288,56 @@ public class FileTreePanel extends JScrollPane {
 		}
 	}
 
-private void deleteFile(File file, File currentProjectFolder) {
-    if (file == null) return;
+	private void deleteFile(File file, File currentProjectFolder) {
+		if (file == null) return;
 
-    int confirm = JOptionPane.showConfirmDialog(
-            parent,
-            "'" + file.getName() + "' wirklich löschen?",
-            "Löschen bestätigen",
-            JOptionPane.YES_NO_OPTION
-    );
+		int confirm = JOptionPane.showConfirmDialog(
+			parent,
+			"'" + file.getName() + "' wirklich löschen?",
+			"Löschen bestätigen",
+			JOptionPane.YES_NO_OPTION
+		);
 
-    if (confirm != JOptionPane.YES_OPTION) {
-        return;
-    }
+		if (confirm != JOptionPane.YES_OPTION) {
+			return;
+		}
 
-    try (var paths = Files.walk(file.toPath())) {
+		try (var paths = Files.walk(file.toPath())) {
 
-        paths.sorted(java.util.Comparator.reverseOrder())
-                .forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException ex) {
-                        throw new RuntimeException(ex);
-                    }
-                });
+			paths.sorted(java.util.Comparator.reverseOrder())
+			.forEach(path -> {
+					try {
+						Files.deleteIfExists(path);
+					} catch (IOException ex) {
+						throw new RuntimeException(ex);
+					}
+				});
 
-        updateFileTree(currentProjectFolder);
+			updateFileTree(currentProjectFolder);
 
-        consolePanel.log(
-                "[INFO] Gelöscht: " + file.getName() + "\n",
-                Color.LIGHT_GRAY
-        );
+			consolePanel.log(
+				"[INFO] Gelöscht: " + file.getName() + "\n",
+				Color.LIGHT_GRAY
+			);
 
-    } catch (IOException ex) {
-        consolePanel.log(
-                "[FEHLER] Löschen fehlgeschlagen: " +
-                ex.getMessage() + "\n",
-                Color.RED
-        );
+		} catch (IOException ex) {
+			consolePanel.log(
+				"[FEHLER] Löschen fehlgeschlagen: " +
+				ex.getMessage() + "\n",
+				Color.RED
+			);
 
-    } catch (RuntimeException ex) {
-        Throwable cause = ex.getCause();
+		} catch (RuntimeException ex) {
+			Throwable cause = ex.getCause();
 
-        consolePanel.log(
-                "[FEHLER] Löschen fehlgeschlagen: " +
-                (cause != null ? cause.getMessage() : ex.getMessage()) +
-                "\n",
-                Color.RED
-        );
-    }
-}
+			consolePanel.log(
+				"[FEHLER] Löschen fehlgeschlagen: " +
+				(cause != null ? cause.getMessage() : ex.getMessage()) +
+				"\n",
+				Color.RED
+			);
+		}
+	}
 
 
 	private void renameFile(File file, File currentProjectFolder) {
@@ -354,4 +359,18 @@ private void deleteFile(File file, File currentProjectFolder) {
 			consolePanel.log("[FEHLER] Explorer konnte nicht geöffnet werden.\n", Color.RED);
 		}
 	}
+
+	private TreePath getRowPathAtFullWidth(int x, int y) {
+	int row = fileTree.getClosestRowForLocation(x, y);
+	if (row < 0) return null;
+
+	Rectangle bounds = fileTree.getRowBounds(row);
+	if (bounds == null) return null;
+
+	// Prüft nur die vertikale Höhe der Zeile (y), unabhängig davon, wie weit rechts x liegt
+	if (y >= bounds.y && y < bounds.y + bounds.height) {
+		return fileTree.getPathForRow(row);
+	}
+	return null;
+}
 }
