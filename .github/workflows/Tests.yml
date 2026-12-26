@@ -55,28 +55,3 @@ jobs:
           name: testlog-${{ matrix.os }}
           path: test.log
           if-no-files-found: ignore
-
-  notify:
-    name: E-Mail bei Fehler
-    needs: test
-    if: failure()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: dawidd6/action-send-mail@v18
-        with:
-          server_address: smtp.gmail.com
-          server_port: 465
-          secure: true
-          username: ${{ secrets.MAIL_USERNAME }}
-          password: ${{ secrets.MAIL_PASSWORD }}
-          from: GitHub Actions <${{ secrets.MAIL_USERNAME }}>
-          to: ${{ secrets.MAIL_TO }}
-          subject: "Tests fehlgeschlagen: ${{ github.repository }} (${{ github.ref_name }})"
-          body: |
-            Der Build oder mindestens ein Test ist fehlgeschlagen.
-
-            Branch: ${{ github.ref_name }}
-            Commit: ${{ github.sha }}
-            Ausgelöst von: ${{ github.actor }}
-
-            Details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
