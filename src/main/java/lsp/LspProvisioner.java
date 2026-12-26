@@ -109,25 +109,10 @@ public final class LspProvisioner {
 
 	// ── Java ─────────────────────────────────────────────────────────────
 
-	/** JDT LS erfordert mindestens Java 17. */
-	private static final int JDTLS_MIN_JAVA_VERSION = 17;
+	/** Aktuelle JDT-LS-Versionen starten erst ab Java 21. */
+	private static final int JDTLS_MIN_JAVA_VERSION = 21;
 
-	public static List<String> ensureJava(ConsolePanel consolePanel) {
-		// Minimalcheck: Wenn die laufende JVM jünger als 17 ist, gibt es
-		// auf diesem System mit Sicherheit keine geeignete JVM für JDT LS.
-		// (findCompatibleJvm würde dasselbe Ergebnis liefern, aber so
-		// erscheint gleich eine verständliche Meldung.)
-		int javaVersion = currentJavaMajorVersion();
-		if (javaVersion < JDTLS_MIN_JAVA_VERSION) {
-			log(consolePanel, "java",
-				"Java " + JDTLS_MIN_JAVA_VERSION + "+ wird für den Java-Language-Server benötigt, "
-				+ "aber die aktuelle JVM ist Version " + javaVersion + ". "
-				+ "Bitte Java 21 installieren (z. B. 'sudo apt install openjdk-21-jdk').");
-			return null;
-		}
-		// Wenn die laufende JVM zu NEU ist (> JDTLS_MAX_JAVA_VERSION), sucht
-		// findCompatibleJvm automatisch nach einer kompatiblen älteren JVM.
-
+	public static List<String> ensureJava(File rootDir, ConsolePanel consolePanel) {
 		File installDir = new File(cacheRoot(), "jdtls");
 		File launcher = findJdtlsLauncher(installDir);
 
@@ -143,7 +128,9 @@ public final class LspProvisioner {
 		}
 		if (!launcher.canExecute()) launcher.setExecutable(true, false);
 
-		File dataDir = new File(cacheRoot(), "jdtls-workspace");
+		// Eigener Workspace je Projekt, sonst vermischt JDT LS die Projektdaten.
+		File dataDir = new File(cacheRoot(), "jdtls-workspace" + File.separator
+			+ Integer.toHexString(String.valueOf(rootDir).hashCode()));
 		dataDir.mkdirs();
 
 		// Das jdtls-Wrapper-Skript führt eine eigene Java-Versionspr üfung durch
@@ -158,8 +145,8 @@ public final class LspProvisioner {
 		File configDir   = findJdtlsConfigDir(installDir);
 
 		if (javaExe == null) {
-			log(consolePanel, "java", "Keine kompatible JVM (Java 17–" + JDTLS_MAX_JAVA_VERSION
-				+ ") gefunden. Installiere Java 21: sudo apt install openjdk-21-jdk");
+			log(consolePanel, "java", "Keine JVM ab Java " + JDTLS_MIN_JAVA_VERSION
+				+ " gefunden. Bitte ein JDK 21 oder neuer installieren.");
 			return null;
 		}
 
@@ -204,12 +191,8 @@ public final class LspProvisioner {
 		return command;
 	}
 
-	/** JDT LS unterstützt Java 17 bis zu dieser Version (inklusiv). */
-	private static final int JDTLS_MAX_JAVA_VERSION = 23;
-
 	/**
-	* Sucht die beste java-Binary für JDT LS: Version im Bereich
-	* [JDTLS_MIN_JAVA_VERSION, JDTLS_MAX_JAVA_VERSION], bevorzugt höchste.
+	* Sucht die neueste java-Binary ab JDTLS_MIN_JAVA_VERSION.
 	*
 	* Suchreihenfolge:
 	*  1. /usr/lib/jvm/* (Debian/Ubuntu/Fedora – enthält alle installierten JVMs)
@@ -217,7 +200,7 @@ public final class LspProvisioner {
 	*  3. /Library/Java/JavaVirtualMachines/*\/Contents/Home  (macOS)
 	*  4. C:\Program Files\Java\* und C:\Program Files\Eclipse Adoptium\* (Windows)
 	*  5. JAVA_HOME Umgebungsvariable
-	*  6. java.home der laufenden JVM (letzter Ausweg, auch wenn zu neu)
+	*  6. java.home der laufenden JVM
 	*/
 	private static File findCompatibleJvm(ConsolePanel consolePanel) {
 		String exe = isWindows() ? "java.exe" : "java";
@@ -257,58 +240,55 @@ public final class LspProvisioner {
 			}
 		}
 
+		// Windows: Installationen nur für den aktuellen Benutzer und abweichende Programme-Ordner
+		for (String base : new String[] {System.getenv("LOCALAPPDATA"), System.getenv("ProgramFiles")}) {
+			if (base == null) continue;
+			for (String sub : new String[] {"Programs/Eclipse Adoptium", "Eclipse Adoptium", "Java"}) {
+				File[] jdks = new File(base, sub).listFiles();
+				if (jdks == null) continue;
+				for (File jdk : jdks) candidates.add(new File(jdk, "bin/" + exe));
+			}
+		}
+
+		// Alle Einträge im PATH
+		String path = System.getenv("PATH");
+		if (path != null) {
+			for (String entry : path.split(File.pathSeparator)) {
+				String dir = entry.replace("\"", "").trim();
+				if (!dir.isEmpty()) candidates.add(new File(dir, exe));
+			}
+		}
+
 		// JAVA_HOME und java.home als weitere Quellen
 		String envJavaHome = System.getenv("JAVA_HOME");
-		if (envJavaHome != null) candidates.add(new File(envJavaHome, "bin/" + exe));
+		if (envJavaHome != null) candidates.add(new File(envJavaHome.replace("\"", ""), "bin/" + exe));
 		String propJavaHome = System.getProperty("java.home");
 		if (propJavaHome != null) candidates.add(new File(propJavaHome, "bin/" + exe));
 
-		// Besten Kandidaten wählen: höchste Version ≤ JDTLS_MAX_JAVA_VERSION
+		// Höchste Version ab JDTLS_MIN_JAVA_VERSION wählen.
 		File bestExe     = null;
 		int  bestVersion = 0;
-		File fallbackExe = null; // letzter Ausweg: irgendeine ≥ MIN-Version
-		int  fallbackVer = 0;
 
 		for (File candidate : candidates) {
 			if (!candidate.isFile() || !candidate.canExecute()) continue;
 			int v = javaVersionOf(candidate);
-			if (v < JDTLS_MIN_JAVA_VERSION) continue;
-			if (v <= JDTLS_MAX_JAVA_VERSION) {
-				if (v > bestVersion) { bestVersion = v; bestExe = candidate; }
-			} else {
-				if (v > fallbackVer) { fallbackVer = v; fallbackExe = candidate; }
+			if (v >= JDTLS_MIN_JAVA_VERSION && v > bestVersion) {
+				bestVersion = v;
+				bestExe = candidate;
 			}
 		}
-
-		if (bestExe != null) {
-			log(consolePanel, "java", "Starte JDT LS mit JVM " + bestVersion + ": " + bestExe.getAbsolutePath());
-			return bestExe;
-		}
-		// Kein kompatibler Kandidat – letzter Ausweg mit zu neuer JVM.
-		// JDT LS könnte trotzdem laufen, wenn die Version nur knapp darüber liegt.
-		if (fallbackExe != null) {
-			log(consolePanel, "java",
-				"Warnung: Keine JVM im Bereich " + JDTLS_MIN_JAVA_VERSION + "–" + JDTLS_MAX_JAVA_VERSION
-				+ " gefunden. Versuche es mit Java " + fallbackVer + " (" + fallbackExe.getAbsolutePath()
-				+ ") – JDT LS könnte mit dieser Version nicht kompatibel sein. "
-				+ "Installiere Java 21 für zuverlässigen Betrieb.");
-			return fallbackExe;
-		}
-		log(consolePanel, "java",
-			"Keine geeignete JVM (Java " + JDTLS_MIN_JAVA_VERSION + "–" + JDTLS_MAX_JAVA_VERSION
-			+ ") gefunden. Installiere Java 21 (z. B. 'sudo apt install openjdk-21-jdk').");
-		return null;
+		return bestExe;
 	}
 
 	/**
 	* Fragt die Hauptversionsnummer einer java-Binary ab, indem sie kurz
-	* mit "-XshowSettings:property -version" aufgerufen wird.
+	* mit "-XshowSettings:properties -version" aufgerufen wird.
 	* Gibt 0 zurück, wenn die Version nicht ermittelt werden kann.
 	*/
 	private static int javaVersionOf(File javaExe) {
 		try {
 			ProcessBuilder pb = new ProcessBuilder(
-				javaExe.getAbsolutePath(), "-XshowSettings:property", "-version");
+				javaExe.getAbsolutePath(), "-XshowSettings:properties", "-version");
 			pb.redirectErrorStream(true);
 			Process p = pb.start();
 			String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -324,24 +304,6 @@ public final class LspProvisioner {
 			}
 		} catch (Exception ignored) {}
 		return 0;
-	}
-
-	/**
-	* Liest die Hauptversionsnummer der laufenden JVM aus
-	* (z. B. 21 für Java 21, 11 für Java 11).
-	*/
-	private static int currentJavaMajorVersion() {
-		// Runtime.version() ist seit Java 9 verfügbar.
-		try {
-			return Runtime.version().feature();
-		} catch (Exception ex) {
-			// Fallback: "java.version" = "1.8.0_xx" (Java 8) oder "11.0.x" (Java 9+)
-			String v = System.getProperty("java.version", "0");
-			if (v.startsWith("1.")) v = v.substring(2); // "1.8..." → "8..."
-			int dot = v.indexOf('.');
-			String major = dot > 0 ? v.substring(0, dot) : v;
-			try { return Integer.parseInt(major); } catch (NumberFormatException nfe) { return 0; }
-		}
 	}
 
 	private static File findJdtlsLauncher(File installDir) {

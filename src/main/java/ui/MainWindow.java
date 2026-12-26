@@ -376,7 +376,8 @@ public class MainWindow extends JFrame {
 		//		@Override public void mouseExited(MouseEvent e)  { btn.setBackground(btnBg); }
 		//	});
 		// btn.putClientProperty("JButton.arc", 999);
-		} */
+		}
+ */
 
 		// Ersetze die bestehende Buttons-Schleife durch diese Version:
 		JButton[] borderButtons = {

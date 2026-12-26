@@ -1,11 +1,9 @@
 package lsp;
 
-import org.fife.ui.autocomplete.BasicCompletion;
 import org.fife.ui.autocomplete.Completion;
 import org.fife.ui.autocomplete.DefaultCompletionProvider;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -18,140 +16,119 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * CompletionProvider, der Vorschläge live von einem laufenden Language
- * Server bezieht (Language Server Protocol), statt sie – wie
- * DefaultCompletionProvider – aus bereits im Dokument gesehenen Wörtern zu
- * erraten.
- *
- * Eine Instanz dieser Klasse existiert nur für Editor-Tabs, für die der
- * LSP-Modus aktiv UND ein Server für die jeweilige Sprache erfolgreich
- * gestartet wurde (siehe EditorManager / LspManager). Sie hält die
- * Verbindung zum Server synchron (didOpen/didChange/didClose) und fragt
- * bei jeder Vervollständigungsanfrage aktuelle Vorschläge ab.
- */
+* CompletionProvider, der Vorschläge live von einem laufenden Language
+* Server bezieht (Language Server Protocol), statt sie – wie
+* DefaultCompletionProvider – aus bereits im Dokument gesehenen Wörtern zu
+* erraten.
+*
+* Eine Instanz dieser Klasse existiert nur für Editor-Tabs, für die der
+* LSP-Modus aktiv UND ein Server für die jeweilige Sprache erfolgreich
+* gestartet wurde (siehe EditorManager / LspManager). Sie hält die
+* Verbindung zum Server synchron (didOpen/didChange/didClose) und fragt
+* bei jeder Vervollständigungsanfrage aktuelle Vorschläge ab.
+*/
 public class LspCompletionProvider extends DefaultCompletionProvider {
 
-    private static final long COMPLETION_TIMEOUT_MS = 300;
-    private static final int  CHANGE_DEBOUNCE_MS    = 100;
+	private static final long COMPLETION_TIMEOUT_MS = 1000;
+	private static final int  CHANGE_DEBOUNCE_MS    = 100;
 
-    private final LspClient client;
-    private final RSyntaxTextArea textArea;
-    private final String uri;
-    private final AtomicInteger version = new AtomicInteger(1);
-    private final DocumentListener syncListener;
-    private final Timer debounceTimer;
-    private volatile boolean closed = false;
+	private final LspClient client;
+	private final RSyntaxTextArea textArea;
+	private final String uri;
+	private final AtomicInteger version = new AtomicInteger(1);
+	private final DocumentListener syncListener;
+	private final Timer debounceTimer;
+	private volatile boolean closed = false;
 
-    public LspCompletionProvider(LspClient client, RSyntaxTextArea textArea, File file, String languageId) {
-        this.client   = client;
-        this.textArea = textArea;
-        this.uri      = file.toURI().toString();
+	public LspCompletionProvider(LspClient client, RSyntaxTextArea textArea, File file, String languageId) {
+		this.client   = client;
+		this.textArea = textArea;
+		this.uri      = file.toPath().toAbsolutePath().toUri().toString();
 
-        client.didOpen(uri, languageId, version.get(), textArea.getText());
+		// Ohne Regeln öffnet AutoCompletion beim Tippen nie ein Popup.
+		setAutoActivationRules(true, ".");
 
-        debounceTimer = new Timer(CHANGE_DEBOUNCE_MS, e -> pushChange());
-        debounceTimer.setRepeats(false);
+		client.didOpen(uri, languageId, version.get(), textArea.getText());
 
-        syncListener = new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e)  { debounceTimer.restart(); }
-            @Override public void removeUpdate(DocumentEvent e)  { debounceTimer.restart(); }
-            @Override public void changedUpdate(DocumentEvent e) { /* nur Attribut-, kein Textwechsel */ }
-        };
-        textArea.getDocument().addDocumentListener(syncListener);
-    }
+		debounceTimer = new Timer(CHANGE_DEBOUNCE_MS, e -> pushChange());
+		debounceTimer.setRepeats(false);
 
-    private void pushChange() {
-        if (closed) return;
-        client.didChange(uri, version.incrementAndGet(), textArea.getText());
-    }
+		syncListener = new DocumentListener() {
+			@Override public void insertUpdate(DocumentEvent e)  { debounceTimer.restart(); }
+			@Override public void removeUpdate(DocumentEvent e)  { debounceTimer.restart(); }
+			@Override public void changedUpdate(DocumentEvent e) { /* nur Attribut-, kein Textwechsel */ }
+		};
+		textArea.getDocument().addDocumentListener(syncListener);
+	}
 
-    @Override
-    protected List<Completion> getCompletionsImpl(JTextComponent comp) {
-        if (closed || !client.isAlive()) return Collections.emptyList();
+	private void pushChange() {
+		if (closed) return;
+		client.didChange(uri, version.incrementAndGet(), textArea.getText());
+	}
 
-        // FIX Bug 5: debounceTimer ist ein javax.swing.Timer und darf nur auf
-        // dem EDT gestoppt werden. getCompletionsImpl() wird vom AutoCompletion-
-        // Hintergrund-Thread aufgerufen. Der ursprüngliche Code rief
-        // debounceTimer.stop() direkt von diesem Thread aus auf, was nicht
-        // thread-sicher ist.
-        //
-        // Korrektur: invokeAndWait synchronisiert auf den EDT, prüft dort
-        // atomar ob der Timer noch läuft, und stoppt+flusht ihn wenn nötig.
-        // Da getCompletionsImpl() ohnehin auf requestCompletions() blockiert
-        // (bis zu COMPLETION_TIMEOUT_MS), ist der invokeAndWait-Overhead
-        // hier vernachlässigbar.
-        if (debounceTimer.isRunning()) {
-            try {
-                SwingUtilities.invokeAndWait(() -> {
-                    // Erneute Prüfung auf dem EDT nötig: Der Timer könnte zwischen
-                    // dem isRunning()-Check oben und dem invokeAndWait() gefeuert
-                    // und sich selbst gestoppt haben.
-                    if (debounceTimer.isRunning()) {
-                        debounceTimer.stop();
-                        pushChange();
-                    }
-                });
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                return Collections.emptyList();
-            } catch (java.lang.reflect.InvocationTargetException ex) {
-                // pushChange() hat geworfen – sicher zurückfallen
-                return Collections.emptyList();
-            }
-        }
+	@Override
+	protected List<Completion> getCompletionsImpl(JTextComponent comp) {
+		if (closed || !client.isAlive()) return Collections.emptyList();
 
-        int line;
-        int character;
-        try {
-            int caret = textArea.getCaretPosition();
-            line = textArea.getLineOfOffset(caret);
-            character = caret - textArea.getLineStartOffset(line);
-        } catch (Exception ex) {
-            return Collections.emptyList();
-        }
+		// AutoCompletion ruft diese Methode auf dem EDT auf. invokeAndWait()
+		// wirft dort einen Error, deshalb offene Änderungen direkt senden.
+		if (debounceTimer.isRunning()) {
+			debounceTimer.stop();
+			pushChange();
+		}
 
-        List<Map<String, Object>> items = client.requestCompletions(uri, line, character, COMPLETION_TIMEOUT_MS);
-        List<Completion> result = new ArrayList<>(items.size());
-        for (Map<String, Object> item : items) {
-            Object insertText = item.get("insertText");
-            Object label       = item.get("label");
-            String text = insertText != null ? String.valueOf(insertText)
-                        : label != null       ? String.valueOf(label)
-                        : null;
+		int line;
+		int character;
+		try {
+			int caret = textArea.getCaretPosition();
+			line = textArea.getLineOfOffset(caret);
+			character = caret - textArea.getLineStartOffset(line);
+		} catch (Exception ex) {
+			return Collections.emptyList();
+		}
 
-            Object textEditObj = item.get("textEdit");
-            if (textEditObj instanceof Map<?, ?> textEdit) {
-                Object newText = textEdit.get("newText");
-                if (newText != null) text = String.valueOf(newText);
-            }
+		List<Map<String, Object>> items = client.requestCompletions(uri, line, character, COMPLETION_TIMEOUT_MS);
+		List<Completion> result = new ArrayList<>(items.size());
+		for (Map<String, Object> item : items) {
+			Object insertText = item.get("insertText");
+			Object label       = item.get("label");
+			String text = insertText != null ? String.valueOf(insertText)
+			: label != null       ? String.valueOf(label)
+			: null;
 
-            // BasicCompletion kann keine LSP-Snippet-Platzhalter auswerten.
-            if (text != null && text.contains("${")) {
-                text = text.replaceAll("\\$\\{[0-9]+:([^}]+)}", "$1")
-                           .replaceAll("\\$\\{[0-9]+}", "")
-                           .replace("$0", "");
-            }
-            if (text == null || text.isBlank()) continue;
+			Object textEditObj = item.get("textEdit");
+			if (textEditObj instanceof Map<?, ?> textEdit) {
+				Object newText = textEdit.get("newText");
+				if (newText != null) text = String.valueOf(newText);
+			}
 
-            Object detailObj = item.get("detail");
-            String detail = detailObj != null ? String.valueOf(detailObj) : null;
+			// BasicCompletion kann keine LSP-Snippet-Platzhalter auswerten.
+			if (text != null && text.contains("${")) {
+				text = text.replaceAll("\\$\\{[0-9]+:([^}]+)}", "$1")
+				.replaceAll("\\$\\{[0-9]+}", "")
+				.replace("$0", "");
+			}
+			if (text == null || text.isBlank()) continue;
 
-            result.add(new BasicCompletion(this, text, detail));
-        }
-        return result;
-    }
+			Object detailObj = item.get("detail");
+			String detail = detailObj != null ? String.valueOf(detailObj) : null;
 
-    /**
-     * Beendet die Bindung dieses einen Editor-Tabs an den Language-Server
-     * (didClose, Listener entfernen). Der Server-Prozess selbst läuft
-     * weiter, falls noch andere Tabs derselben Sprache offen sind – er
-     * wird zentral über LspManager.shutdownAll() gestoppt.
-     */
-    public void close() {
-        if (closed) return;
-        closed = true;
-        debounceTimer.stop();
-        textArea.getDocument().removeDocumentListener(syncListener);
-        if (client.isAlive()) client.didClose(uri);
-    }
+			result.add(new LspCompletion(this, text, detail, item, client, textArea));
+		}
+		return result;
+	}
+
+	/**
+	* Beendet die Bindung dieses einen Editor-Tabs an den Language-Server
+	* (didClose, Listener entfernen). Der Server-Prozess selbst läuft
+	* weiter, falls noch andere Tabs derselben Sprache offen sind – er
+	* wird zentral über LspManager.shutdownAll() gestoppt.
+	*/
+	public void close() {
+		if (closed) return;
+		closed = true;
+		debounceTimer.stop();
+		textArea.getDocument().removeDocumentListener(syncListener);
+		if (client.isAlive()) client.didClose(uri);
+	}
 }

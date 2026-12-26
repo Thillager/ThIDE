@@ -546,7 +546,8 @@ public class EditorManager {
 			provider = installWordBasedCompletion(textArea, manageWordsBtn);
 		}
 
-		AutoCompletion ac = new AutoCompletion(provider);
+		AutoCompletion ac = client != null
+		? new lsp.LspAutoCompletion(provider) : new AutoCompletion(provider);
 		ac.setAutoCompleteSingleChoices(false);
 		// Auch LSP-Vorschläge automatisch beim Tippen anzeigen.
 		// Die Anfrage ist zeitlich begrenzt (300 ms) und wird durch die
