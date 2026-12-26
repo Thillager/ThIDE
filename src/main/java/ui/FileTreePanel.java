@@ -204,13 +204,18 @@ public class FileTreePanel extends JScrollPane {
 			popup.addSeparator();
 			popup.add(aktualisieren);
 		} else {
+			fileTree.clearSelection();
+
 			neuDatei.addActionListener(e  -> createNewFile(currentProjectFolder, currentProjectFolder));
 			neuOrdner.addActionListener(e -> createNewFolder(currentProjectFolder, currentProjectFolder));
+			explorer.addActionListener(e  -> openExplorer(currentProjectFolder));
 			paste.addActionListener(e     -> pasteFile(currentProjectFolder, currentProjectFolder));
-			paste.setEnabled(clipboard != null);
+			paste.setEnabled(clipboard != null && currentProjectFolder != null);
 
 			popup.add(neuDatei);
 			popup.add(neuOrdner);
+			popup.addSeparator();
+			popup.add(explorer);
 			popup.addSeparator();
 			popup.add(paste);
 			popup.addSeparator();
