@@ -20,6 +20,8 @@ import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.List;
 
 @SuppressWarnings({"serial", "this-escape"})
 public class FileTreePanel extends JScrollPane {
@@ -163,6 +165,7 @@ public class FileTreePanel extends JScrollPane {
 		JMenuItem cut           = new JMenuItem(LanguageManager.t("cut"));
 		JMenuItem paste         = new JMenuItem(LanguageManager.t("paste"));
 		JMenuItem aktualisieren = new JMenuItem(LanguageManager.t("aktualisieren"));
+		JMenuItem terminal      = new JMenuItem("Terminal");
 
 		aktualisieren.addActionListener(e -> {
 				if (currentProjectFolder != null) updateFileTree(currentProjectFolder);
@@ -187,6 +190,7 @@ public class FileTreePanel extends JScrollPane {
 			delete.addActionListener(e     -> deleteFile(finalClickedFile, currentProjectFolder));
 			umbenennen.addActionListener(e -> renameFile(finalClickedFile, currentProjectFolder));
 			explorer.addActionListener(e   -> openExplorer(finalClickedFile));
+			terminal.addActionListener(e  -> openTerminal(finalClickedFile));
 
 			paste.setEnabled(clipboard != null);
 
@@ -197,6 +201,7 @@ public class FileTreePanel extends JScrollPane {
 			popup.add(delete);
 			popup.addSeparator();
 			popup.add(explorer);
+			popup.add(terminal);
 			popup.addSeparator();
 			popup.add(copy);
 			popup.add(cut);
@@ -209,6 +214,7 @@ public class FileTreePanel extends JScrollPane {
 			neuDatei.addActionListener(e  -> createNewFile(currentProjectFolder, currentProjectFolder));
 			neuOrdner.addActionListener(e -> createNewFolder(currentProjectFolder, currentProjectFolder));
 			explorer.addActionListener(e  -> openExplorer(currentProjectFolder));
+			terminal.addActionListener(e  -> openTerminal(currentProjectFolder));
 			paste.addActionListener(e     -> pasteFile(currentProjectFolder, currentProjectFolder));
 			paste.setEnabled(clipboard != null && currentProjectFolder != null);
 
@@ -216,6 +222,7 @@ public class FileTreePanel extends JScrollPane {
 			popup.add(neuOrdner);
 			popup.addSeparator();
 			popup.add(explorer);
+			popup.add(terminal);
 			popup.addSeparator();
 			popup.add(paste);
 			popup.addSeparator();
@@ -366,16 +373,93 @@ public class FileTreePanel extends JScrollPane {
 	}
 
 	private TreePath getRowPathAtFullWidth(int x, int y) {
-	int row = fileTree.getClosestRowForLocation(x, y);
-	if (row < 0) return null;
+		int row = fileTree.getClosestRowForLocation(x, y);
+		if (row < 0) return null;
 
-	Rectangle bounds = fileTree.getRowBounds(row);
-	if (bounds == null) return null;
+		Rectangle bounds = fileTree.getRowBounds(row);
+		if (bounds == null) return null;
 
-	// Prüft nur die vertikale Höhe der Zeile (y), unabhängig davon, wie weit rechts x liegt
-	if (y >= bounds.y && y < bounds.y + bounds.height) {
-		return fileTree.getPathForRow(row);
+		// Prüft nur die vertikale Höhe der Zeile (y), unabhängig davon, wie weit rechts x liegt
+		if (y >= bounds.y && y < bounds.y + bounds.height) {
+			return fileTree.getPathForRow(row);
+		}
+		return null;
 	}
-	return null;
-}
+
+	private void openTerminal(File file) {
+		if (file == null) {
+			consolePanel.log("[FEHLER] Keine Datei oder kein Ordner angegeben.\n", Color.RED);
+			return;
+		}
+
+		File ordner = file.isDirectory() ? file : file.getParentFile();
+		if (ordner == null || !ordner.exists()) {
+			consolePanel.log("[FEHLER] Zielordner existiert nicht.\n", Color.RED);
+			return;
+		}
+
+		String os = System.getProperty("os.name", "").toLowerCase();
+
+		try {
+			ProcessBuilder pb;
+			if (os.contains("win")) {
+				// Windows Terminal im Zielordner öffnen
+				pb = new ProcessBuilder("wt.exe", "-d", ordner.getAbsolutePath());
+				pb.start();
+			} else {
+				// Linux: Wayland oder X11 anhand der Umgebungsvariablen erkennen
+				String sessionType = System.getenv("XDG_SESSION_TYPE");
+				boolean isWayland = "wayland".equalsIgnoreCase(sessionType)
+				|| (System.getenv("WAYLAND_DISPLAY") != null && !System.getenv("WAYLAND_DISPLAY").isEmpty());
+
+				List<String[]> candidates = isWayland
+				? getWaylandCandidates(ordner.getAbsolutePath())
+				: getX11Candidates(ordner.getAbsolutePath());
+
+				pb = startFirstAvailable(candidates, ordner);
+			}
+		} catch (IOException ex) {
+			consolePanel.log("[FEHLER] Terminal konnte nicht geöffnet werden: " + ex.getMessage() + "\n", Color.RED);
+		}
+	}
+
+	private List<String[]> getWaylandCandidates(String path) {
+		List<String[]> list = new ArrayList<>();
+		// Standard-Terminal-Helfer (falls auf dem System/Desktop eingerichtet)
+		list.add(new String[] { "xdg-terminal-exec", "--dir=" + path });
+		// Gängige Wayland-/Desktop-Terminals
+		list.add(new String[] { "foot", "--working-directory=" + path });
+		list.add(new String[] { "kitty", "--directory", path });
+		list.add(new String[] { "alacritty", "--working-directory", path });
+		list.add(new String[] { "gnome-terminal", "--working-directory=" + path });
+		list.add(new String[] { "konsole", "--workdir", path });
+		return list;
+	}
+
+	private List<String[]> getX11Candidates(String path) {
+		List<String[]> list = new ArrayList<>();
+		// Debian/Ubuntu-Standard-Terminal
+		list.add(new String[] { "x-terminal-emulator" });
+		// Gängige X11-Terminals
+		list.add(new String[] { "gnome-terminal", "--working-directory=" + path });
+		list.add(new String[] { "konsole", "--workdir", path });
+		list.add(new String[] { "xfce4-terminal", "--working-directory=" + path });
+		list.add(new String[] { "xterm" });
+		return list;
+	}
+
+	private ProcessBuilder startFirstAvailable(List<String[]> candidates, File ordner) throws IOException {
+		IOException lastError = null;
+		for (String[] cmd : candidates) {
+			try {
+				ProcessBuilder pb = new ProcessBuilder(cmd);
+				pb.directory(ordner);
+				pb.start();
+				return pb;
+			} catch (IOException ex) {
+				lastError = ex;
+			}
+		}
+		throw lastError != null ? lastError : new IOException("Kein passendes Terminal gefunden.");
+	}
 }
