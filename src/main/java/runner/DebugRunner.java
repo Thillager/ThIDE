@@ -6,6 +6,7 @@ import editor.EditorManager;
 import hotSwap.DebugSwapJava;
 import hotSwap.DebugSwapPython;
 import ui.ConsolePanel;
+import ui.terminal.Pty;
 
 import javax.swing.*;
 import java.awt.*;
@@ -83,8 +84,7 @@ public void hotSwap() {
 
 public void stopDebugProcess() {
 	if (debugProcess != null && debugProcess.isAlive()) {
-		debugProcess.descendants().forEach(ProcessHandle::destroy);
-		debugProcess.destroyForcibly();
+		Pty.kill(debugProcess);
 		debugProcess = null;
 		consolePanel.log("[DEBUG] Prozess beendet.\n", Color.ORANGE);
 	}
@@ -96,23 +96,30 @@ public void stopDebugProcess() {
 // ---- intern ----
 
 private void executeDebug(DebugStrategy strategy, String mainClass) {
+	consolePanel.showOutput();
 	editorManager.saveAllFiles();
 	setHotSwapButtonVisible(false);
 
 
 	new Thread(() -> {
+			Process p = null;
 			try {
-				debugProcess = strategy.execute(mainClass);
-				if (debugProcess != null) {
+				p = strategy.execute(mainClass);
+				debugProcess = p;
+				if (p != null) {
 					if (javaStrategy != null) setHotSwapButtonVisible(true);
-					debugProcess.waitFor();
+					else SwingUtilities.invokeLater(() -> btnTerminate.setVisible(true));
+					p.waitFor();
 				}
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			} finally {
-				debugProcess = null;
-				javaStrategy = null;
-				setHotSwapButtonVisible(false);
+				// Ein inzwischen neu gestarteter Debug-Lauf bleibt unberührt
+				if (debugProcess == p) {
+					debugProcess = null;
+					javaStrategy = null;
+					setHotSwapButtonVisible(false);
+				}
 			}
 		}).start();
 }

@@ -7,6 +7,8 @@ import editor.EditorManager;
 import ui.ConsolePanel;
 import ui.SettingsDialog;
 import ui.MainWindow;
+import ui.terminal.OutputTty;
+import ui.terminal.Pty;
 
 import javax.swing.*;
 import java.awt.*;
@@ -63,8 +65,7 @@ public class ProjectRunner {
 
 	public void stopRunningProcess() {
 		if (runningProcess != null && runningProcess.isAlive()) {
-			runningProcess.descendants().forEach(ProcessHandle::destroy);
-			runningProcess.destroyForcibly();
+			Pty.kill(runningProcess);
 			runningProcess = null;
 			consolePanel.log("[INFO] Prozess beendet.\n", Color.ORANGE);
 
@@ -134,6 +135,8 @@ public class ProjectRunner {
 			}
 		}
 		*/
+
+		consolePanel.showOutput();
 
 		String mc = mainClass;
 		if (mc.endsWith(".java")) mc = mc.substring(0, mc.length() - 5);
@@ -524,61 +527,56 @@ public class ProjectRunner {
 
 
 	public void executeCommand(String command, boolean isTBuild) {
+		consolePanel.showOutput();
 		consolePanel.log("> " + command + "\n", Color.GRAY);
 		if (!isTBuild) SwingUtilities.invokeLater(errorMarker::clearCompilerErrors);
 
-		// HIER: Zeige den Button sofort, wenn der Befehl abgeschickt wird
+		StringBuffer fullOutput = new StringBuffer();
+		OutputTty.Run run;
+		try {
+			run = consolePanel.getOutput().start(command, currentProjectFolder, chunk -> {
+					if (fullOutput.length() < 500_000) fullOutput.append(chunk);
+				});
+		} catch (IOException | RuntimeException e) {
+			consolePanel.log("[TERMINAL ERROR] " + e.getMessage() + "\n", Color.RED);
+			return;
+		}
+
+		Process p = run.process();
+		runningProcess = p;
 		if (btnTerminate != null) {
 			SwingUtilities.invokeLater(() -> btnTerminate.setVisible(true));
 		}
+		if (TIDEPreferences.getAuSt()) startResourceMonitor();
 
 		new Thread(() -> {
 				try {
-					ProcessBuilder pb;
-					if (System.getProperty("os.name").toLowerCase().contains("win")) {
-						pb = new ProcessBuilder("cmd.exe", "/c", command);
-					} else {
-						pb = new ProcessBuilder("bash", "-c", command);
-					}
-					if (currentProjectFolder != null) pb.directory(currentProjectFolder);
-					pb.redirectErrorStream(true);
-					Process p = pb.start();
-					runningProcess = p;
-					if (TIDEPreferences.getAuSt()) {
-						startResourceMonitor();
-					}
-					else {
-
-					}
-					BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
-					String line;
-					StringBuilder fullOutput = new StringBuilder();
-					while ((line = r.readLine()) != null) {
-						if (line.startsWith("Hinweis:") || line.startsWith("Note:")) {
-							if (line.contains("veraltete API") || line.contains("deprecated API") ||
-								line.contains("-Xlint:deprecation")) {
-								continue;
-							}
-						}
-
-						fullOutput.append(line).append("\n");
-						consolePanel.log(line + "\n", isTBuild ? Color.CYAN : Color.WHITE);
-					}
-
 					int exitCode = p.waitFor();
+					run.reader().join(2000);
 					if (exitCode != 0) {
-						consolePanel.log("[ERROR CODE " + exitCode + "]\n", Color.RED);
-						if (!isTBuild) errorMarker.markCompilerErrors(fullOutput.toString());
+						consolePanel.log("\n[ERROR CODE " + exitCode + "]\n", Color.RED);
+						if (!isTBuild) errorMarker.markCompilerErrors(stripAnsi(fullOutput.toString()));
 					}
-				} catch (Exception e) {
-					consolePanel.log("[TERMINAL ERROR] " + e.getMessage() + "\n", Color.RED);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
 				} finally {
-					runningProcess = null;
-					if (btnTerminate != null) {
-						SwingUtilities.invokeLater(() -> btnTerminate.setVisible(false));
+					// Nur zurücksetzen, wenn inzwischen kein neuer Lauf gestartet wurde
+					if (runningProcess == p || runningProcess == null) {
+						runningProcess = null;
+						if (btnTerminate != null) {
+							SwingUtilities.invokeLater(() -> btnTerminate.setVisible(false));
+						}
 					}
 				}
 			}).start();
+	}
+
+	/** Entfernt Steuersequenzen, damit der Fehlermarker reinen Text bekommt. */
+	private static String stripAnsi(String s) {
+		return s.replaceAll("\u001B\\[[0-9;]*[Hf]", "\n")
+			.replaceAll("\u001B\\][^\u0007\u001B]*(\u0007|\u001B\\\\)", "")
+			.replaceAll("\u001B\\[[0-9;?]*[ -/]*[@-~]", "")
+			.replace("\r", "");
 	}
 
 	public File findSourceFile(File dir, String fqcn) {

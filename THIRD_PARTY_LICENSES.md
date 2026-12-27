@@ -208,3 +208,23 @@ Exhibit A – Form of Secondary Licenses Notice
 
 ## 5. XZ for Java
 **License:** Public Domain
+---
+
+## JediTerm 3.76 (jediterm-core, jediterm-ui)
+Copyright (c) JetBrains s.r.o. and contributors. Dual-licensed LGPLv3 / Apache-2.0; used here under **Apache-2.0** (see `licenses/Apache-2.0.txt`).
+Source: https://github.com/JetBrains/jediterm
+
+## pty4j 0.14.0 (including native libraries, winpty and ConPTY binaries)
+Licensed under the Eclipse Public License 1.0 (see `licenses/pty4j-EPL-1.0.txt`).
+Source: https://github.com/JetBrains/pty4j
+winpty: MIT, Copyright (c) Ryan Prichard. ConPTY / OpenConsole: MIT, Copyright (c) Microsoft Corporation.
+
+---
+
+## Eclipse LSP4J 0.24.0 (org.eclipse.lsp4j, org.eclipse.lsp4j.jsonrpc)
+Copyright (c) TypeFox and others. Dual-licensed EPL-2.0 / Eclipse Distribution License 1.0; used here under the **EDL 1.0** (see `licenses/EDL-1.0-lsp4j.txt`).
+Source: https://github.com/eclipse-lsp4j/lsp4j
+
+## Gson 2.13.2
+Copyright (c) Google Inc. Licensed under Apache-2.0 (see `licenses/Apache-2.0.txt`).
+Source: https://github.com/google/gson

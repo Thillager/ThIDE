@@ -1,5 +1,7 @@
 package lsp;
 
+import org.eclipse.lsp4j.CompletionItem;
+import org.eclipse.lsp4j.TextEdit;
 import org.fife.ui.autocomplete.Completion;
 import org.fife.ui.autocomplete.DefaultCompletionProvider;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
@@ -12,7 +14,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -87,19 +88,12 @@ public class LspCompletionProvider extends DefaultCompletionProvider {
 			return Collections.emptyList();
 		}
 
-		List<Map<String, Object>> items = client.requestCompletions(uri, line, character, COMPLETION_TIMEOUT_MS);
+		List<CompletionItem> items = client.requestCompletions(uri, line, character, COMPLETION_TIMEOUT_MS);
 		List<Completion> result = new ArrayList<>(items.size());
-		for (Map<String, Object> item : items) {
-			Object insertText = item.get("insertText");
-			Object label       = item.get("label");
-			String text = insertText != null ? String.valueOf(insertText)
-			: label != null       ? String.valueOf(label)
-			: null;
-
-			Object textEditObj = item.get("textEdit");
-			if (textEditObj instanceof Map<?, ?> textEdit) {
-				Object newText = textEdit.get("newText");
-				if (newText != null) text = String.valueOf(newText);
+		for (CompletionItem item : items) {
+			String text = item.getInsertText() != null ? item.getInsertText() : item.getLabel();
+			if (item.getTextEdit() != null) {
+				text = item.getTextEdit().map(TextEdit::getNewText, edit -> edit.getNewText());
 			}
 
 			// BasicCompletion kann keine LSP-Snippet-Platzhalter auswerten.
@@ -110,10 +104,7 @@ public class LspCompletionProvider extends DefaultCompletionProvider {
 			}
 			if (text == null || text.isBlank()) continue;
 
-			Object detailObj = item.get("detail");
-			String detail = detailObj != null ? String.valueOf(detailObj) : null;
-
-			result.add(new LspCompletion(this, text, detail, item, client, textArea));
+			result.add(new LspCompletion(this, text, item.getDetail(), item, client, textArea));
 		}
 		return result;
 	}

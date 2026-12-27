@@ -420,22 +420,6 @@ public class SettingsDialog {
 		content.add(hwPanel);
 		content.add(Box.createVerticalStrut(12));
 
-		// ── Konsole ───────────────────────────────────────────────
-		JPanel consolePanel = createSection("Konsole / Console");
-
-		JCheckBox autoScrollBox = new JCheckBox(
-			"Auto-Scroll aktiviert",
-			TIDEPreferences.getConsoleAutoScroll());
-		autoScrollBox.setBackground(currentTheme.background);
-		autoScrollBox.setForeground(currentTheme.foregroundDim);
-		autoScrollBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-		consolePanel.add(autoScrollBox);
-		content.add(consolePanel);
-		content.add(Box.createVerticalStrut(12));
-
-
-
 		// ── Custom Run ───────────────────────────────────────────────
 		JPanel customRunPanel = createSection("Custom Run", 125);
 
@@ -610,9 +594,6 @@ public class SettingsDialog {
 
 				// Hardwarebeschleunigung
 				TIDEPreferences.saveHwAccelMode(hwOptionKeys[hwBox.getSelectedIndex()]);
-
-				// Auto-Scroll
-				TIDEPreferences.saveConsoleAutoScroll(autoScrollBox.isSelected());
 
 				TIDEPreferences.saveCustomStartCommand(
 					customRunField.getText().trim()

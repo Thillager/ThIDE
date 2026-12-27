@@ -1,5 +1,8 @@
 package lsp;
 
+import org.eclipse.lsp4j.CompletionItem;
+import org.eclipse.lsp4j.Position;
+import org.eclipse.lsp4j.TextEdit;
 import org.fife.ui.autocomplete.BasicCompletion;
 import org.fife.ui.autocomplete.CompletionProvider;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
@@ -7,18 +10,16 @@ import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /** Ein Vorschlag des Language-Servers samt Zusatzänderungen (z. B. import-Zeilen). */
 class LspCompletion extends BasicCompletion {
 
-	private final Map<String, Object> item;
+	private final CompletionItem item;
 	private final LspClient client;
 	private final RSyntaxTextArea textArea;
 
 	LspCompletion(CompletionProvider provider, String text, String detail,
-		Map<String, Object> item, LspClient client, RSyntaxTextArea textArea) {
+		CompletionItem item, LspClient client, RSyntaxTextArea textArea) {
 		super(provider, text, detail);
 		this.item     = item;
 		this.client   = client;
@@ -26,29 +27,21 @@ class LspCompletion extends BasicCompletion {
 	}
 
 	void applyAdditionalEdits() {
-		Object edits = item.get("additionalTextEdits");
+		List<TextEdit> edits = item.getAdditionalTextEdits();
 		// Manche Server liefern die Imports erst auf Nachfrage.
-		if (edits == null && client.isAlive()) {
-			try {
-				Object resolved = client.sendRequest("completionItem/resolve", item).get(1, TimeUnit.SECONDS);
-				if (resolved instanceof Map<?, ?> map) edits = map.get("additionalTextEdits");
-			} catch (InterruptedException ex) {
-				Thread.currentThread().interrupt();
-			} catch (Exception ex) {
-				return; // ohne Zusatzänderungen bleibt die Vervollständigung trotzdem eingefügt
-			}
+		if (edits == null && client != null) {
+			CompletionItem resolved = client.resolve(item);
+			if (resolved != null) edits = resolved.getAdditionalTextEdits();
 		}
-		if (!(edits instanceof List<?> list) || list.isEmpty()) return;
+		if (edits == null || edits.isEmpty()) return;
 
 		// Erst alle Positionen berechnen, dann von hinten nach vorne ersetzen.
 		record Edit(int start, int end, String text) {}
 		List<Edit> result = new ArrayList<>();
 		try {
-			for (Object o : list) {
-				Map<?, ?> edit  = (Map<?, ?>) o;
-				Map<?, ?> range = (Map<?, ?>) edit.get("range");
-				result.add(new Edit(offset((Map<?, ?>) range.get("start")), offset((Map<?, ?>) range.get("end")),
-						String.valueOf(edit.get("newText")).replace("\r", "")));
+			for (TextEdit edit : edits) {
+				result.add(new Edit(offset(edit.getRange().getStart()), offset(edit.getRange().getEnd()),
+						edit.getNewText().replace("\r", "")));
 			}
 			result.sort(Comparator.comparingInt(Edit::start).reversed());
 			textArea.beginAtomicEdit();
@@ -62,9 +55,7 @@ class LspCompletion extends BasicCompletion {
 		}
 	}
 
-	private int offset(Map<?, ?> position) throws javax.swing.text.BadLocationException {
-		int line = ((Number) position.get("line")).intValue();
-		int character = ((Number) position.get("character")).intValue();
-		return textArea.getLineStartOffset(line) + character;
+	private int offset(Position position) throws javax.swing.text.BadLocationException {
+		return textArea.getLineStartOffset(position.getLine()) + position.getCharacter();
 	}
 }

@@ -89,26 +89,8 @@ public class DebugSwapJava implements DebugRunner.DebugStrategy {
 		consolePanel.log("[DEBUG] JDWP-Port: " + activeDebugPort + " — Prozess läuft, kein Neustart nötig.\n", Color.YELLOW);
 
 		try {
-			ProcessBuilder pb = isWindows()
-			? new ProcessBuilder("cmd.exe", "/c", compileCmd + " && " + debugCmd)
-			: new ProcessBuilder("bash", "-c", compileCmd + " && " + debugCmd);
-			pb.directory(currentProjectFolder);
-			pb.redirectErrorStream(true);
-			Process p = pb.start();
-
-			new Thread(() -> {
-					try (BufferedReader r = new BufferedReader(
-							new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-						String line;
-						while ((line = r.readLine()) != null)
-						consolePanel.log(line + "\n", Color.WHITE);
-					} catch (IOException e) {
-						consolePanel.log("[DEBUG] IO Error: " + e.getMessage() + "\n", Color.RED);
-					}
-				}).start();
-
-			return p;
-		} catch (IOException e) {
+			return consolePanel.getOutput().start(compileCmd + " && " + debugCmd, currentProjectFolder, null).process();
+		} catch (IOException | RuntimeException e) {
 			consolePanel.log("[DEBUG] Fehler: " + e.getMessage() + "\n", Color.RED);
 			return null;
 		}

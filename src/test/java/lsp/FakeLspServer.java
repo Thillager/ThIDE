@@ -1,92 +1,83 @@
 package lsp;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
+import org.eclipse.lsp4j.*;
+import org.eclipse.lsp4j.jsonrpc.ResponseErrorException;
+import org.eclipse.lsp4j.jsonrpc.messages.Either;
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseError;
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode;
+import org.eclipse.lsp4j.launch.LSPLauncher;
+import org.eclipse.lsp4j.services.LanguageServer;
+import org.eclipse.lsp4j.services.TextDocumentService;
+import org.eclipse.lsp4j.services.WorkspaceService;
+
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Minimaler Language-Server für Tests, läuft als eigener Prozess.
  * Der Modus (erstes Argument) steuert das Verhalten: "ok", "init-error" oder "crash".
  */
-public class FakeLspServer {
+public class FakeLspServer implements LanguageServer, TextDocumentService, WorkspaceService {
 
-    private static final Map<String, Object> documents = new LinkedHashMap<>();
+    private final Map<String, String> documents = new ConcurrentHashMap<>();
+    private final String mode;
 
-    public static void main(String[] args) throws IOException {
+    private FakeLspServer(String mode) { this.mode = mode; }
+
+    public static void main(String[] args) throws Exception {
         String mode = args.length > 0 ? args[0] : "ok";
         if (mode.equals("crash")) System.exit(3);
-
-        InputStream in = System.in;
-        String header;
-        while ((header = readLine(in)) != null) {
-            int length = Integer.parseInt(header.substring(header.indexOf(':') + 1).trim());
-            readLine(in); // Leerzeile
-            Map<?, ?> msg = (Map<?, ?>) Json.parse(new String(in.readNBytes(length), StandardCharsets.UTF_8));
-            handle(mode, msg);
-        }
+        LSPLauncher.createServerLauncher(new FakeLspServer(mode), System.in, System.out).startListening().get();
     }
 
-    private static void handle(String mode, Map<?, ?> msg) {
-        Object id = msg.get("id");
-        String method = (String) msg.get("method");
-        Map<?, ?> params = (Map<?, ?>) msg.get("params");
-        switch (method) {
-            case "initialize" -> {
-                if (mode.equals("init-error")) send(id, "error", Map.of("code", -1.0, "message", "kaputt"));
-                else send(id, "result", Map.of("capabilities", Map.of()));
-            }
-            case "textDocument/didOpen" -> {
-                Map<?, ?> doc = (Map<?, ?>) params.get("textDocument");
-                documents.put((String) doc.get("uri"), doc.get("text"));
-            }
-            case "textDocument/didChange" -> {
-                Map<?, ?> doc = (Map<?, ?>) params.get("textDocument");
-                Map<?, ?> change = (Map<?, ?>) ((List<?>) params.get("contentChanges")).get(0);
-                documents.put((String) doc.get("uri"), change.get("text"));
-            }
-            case "textDocument/didClose" ->
-                documents.remove((String) ((Map<?, ?>) params.get("textDocument")).get("uri"));
-            case "textDocument/completion" -> {
-                Object uri = ((Map<?, ?>) params.get("textDocument")).get("uri");
-                String text = String.valueOf(documents.get(uri));
-                // "echo" liefert den Server-Stand des Dokuments zurück.
-                send(id, "result", Map.of("items", List.of(
-                        Map.of("label", "echo", "insertText", "echo", "detail", text),
-                        Map.of("label", "snippet", "insertText", "foo(${1:wert})$0"),
-                        Map.of("label", "edit", "textEdit", Map.of("newText", "ausTextEdit")))));
-            }
-            case "completionItem/resolve" -> {
-                Map<String, Object> start = Map.of("line", 0.0, "character", 0.0);
-                send(id, "result", Map.of("additionalTextEdits", List.of(Map.of(
-                        "range", Map.of("start", start, "end", start), "newText", "import a.B;\n"))));
-            }
-            case "shutdown" -> send(id, "result", Map.of());
-            case "exit" -> System.exit(0);
-            default -> { }
+    @Override public CompletableFuture<InitializeResult> initialize(InitializeParams params) {
+        if (mode.equals("init-error")) {
+            return CompletableFuture.failedFuture(new ResponseErrorException(
+                    new ResponseError(ResponseErrorCode.InternalError, "kaputt", null)));
         }
+        return CompletableFuture.completedFuture(new InitializeResult(new ServerCapabilities()));
     }
 
-    private static void send(Object id, String key, Object value) {
-        Map<String, Object> msg = new LinkedHashMap<>();
-        msg.put("jsonrpc", "2.0");
-        msg.put("id", id);
-        msg.put(key, value);
-        byte[] body = Json.write(msg).getBytes(StandardCharsets.UTF_8);
-        System.out.print("Content-Length: " + body.length + "\r\n\r\n");
-        System.out.write(body, 0, body.length);
-        System.out.flush();
+    @Override public CompletableFuture<Object> shutdown() { return CompletableFuture.completedFuture(null); }
+    @Override public void exit() { System.exit(0); }
+    @Override public TextDocumentService getTextDocumentService() { return this; }
+    @Override public WorkspaceService getWorkspaceService() { return this; }
+
+    @Override public void didOpen(DidOpenTextDocumentParams p) {
+        documents.put(p.getTextDocument().getUri(), p.getTextDocument().getText());
     }
 
-    private static String readLine(InputStream in) throws IOException {
-        StringBuilder sb = new StringBuilder();
-        int c;
-        while ((c = in.read()) != -1) {
-            if (c == '\n') return sb.toString().trim();
-            sb.append((char) c);
-        }
-        return null;
+    @Override public void didChange(DidChangeTextDocumentParams p) {
+        documents.put(p.getTextDocument().getUri(), p.getContentChanges().get(0).getText());
+    }
+
+    @Override public void didClose(DidCloseTextDocumentParams p) {
+        documents.remove(p.getTextDocument().getUri());
+    }
+
+    @Override public void didSave(DidSaveTextDocumentParams p) {}
+    @Override public void didChangeConfiguration(DidChangeConfigurationParams p) {}
+    @Override public void didChangeWatchedFiles(DidChangeWatchedFilesParams p) {}
+
+    @Override
+    public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams p) {
+        // "echo" liefert den Server-Stand des Dokuments zurück.
+        CompletionItem echo = new CompletionItem("echo");
+        echo.setDetail(String.valueOf(documents.get(p.getTextDocument().getUri())));
+        CompletionItem snippet = new CompletionItem("snippet");
+        snippet.setInsertText("foo(${1:wert})$0");
+        CompletionItem edit = new CompletionItem("edit");
+        Position zero = new Position(0, 0);
+        edit.setTextEdit(Either.forLeft(new TextEdit(new Range(zero, zero), "ausTextEdit")));
+        return CompletableFuture.completedFuture(
+                Either.forRight(new CompletionList(false, List.of(echo, snippet, edit))));
+    }
+
+    @Override public CompletableFuture<CompletionItem> resolveCompletionItem(CompletionItem item) {
+        Position zero = new Position(0, 0);
+        item.setAdditionalTextEdits(List.of(new TextEdit(new Range(zero, zero), "import a.B;\n")));
+        return CompletableFuture.completedFuture(item);
     }
 }

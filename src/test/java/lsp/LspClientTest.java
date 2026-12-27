@@ -1,11 +1,11 @@
 package lsp;
 
+import org.eclipse.lsp4j.CompletionItem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,7 +32,6 @@ class LspClientTest {
 
     @Test
     void crashingServerIsReported() {
-        // Dauert bis zum ersten Prüfintervall von 15 Sekunden.
         LspClient client = LspTestSupport.client("crash");
         assertThrows(IOException.class, client::start);
         assertFalse(client.isAlive());
@@ -60,8 +59,8 @@ class LspClientTest {
     }
 
     private static Object detail(LspClient client) {
-        List<Map<String, Object>> items = client.requestCompletions(URI, 0, 0, 5000);
+        List<CompletionItem> items = client.requestCompletions(URI, 0, 0, 5000);
         assertEquals(3, items.size());
-        return items.get(0).get("detail");
+        return items.get(0).getDetail();
     }
 }
