@@ -218,6 +218,7 @@ Source: https://github.com/JetBrains/jediterm
 Licensed under the Eclipse Public License 1.0 (see `licenses/pty4j-EPL-1.0.txt`).
 Source: https://github.com/JetBrains/pty4j
 winpty: MIT, Copyright (c) Ryan Prichard. ConPTY / OpenConsole: MIT, Copyright (c) Microsoft Corporation.
+<<<<<<< HEAD
 
 ---
 
@@ -228,3 +229,5 @@ Source: https://github.com/eclipse-lsp4j/lsp4j
 ## Gson 2.13.2
 Copyright (c) Google Inc. Licensed under Apache-2.0 (see `licenses/Apache-2.0.txt`).
 Source: https://github.com/google/gson
+=======
+>>>>>>> branch 'master' of https://github.com/Thillager/TIDE.git

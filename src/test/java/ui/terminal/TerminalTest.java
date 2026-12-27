@@ -162,4 +162,8 @@ class TerminalTest {
             Thread.sleep(20);
         }
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> branch 'master' of https://github.com/Thillager/TIDE.git
