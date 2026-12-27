@@ -1,19 +1,27 @@
 package ui;
 
 import javax.swing.*;
-import javax.swing.text.Style;
-import javax.swing.text.StyleConstants;
-import javax.swing.text.StyledDocument;
 import java.awt.*;
+import java.io.File;
+import java.io.IOException;
 
+import com.jediterm.terminal.ui.JediTermWidget;
 import config.TIDEProperties;
 import config.Theme;
+import ui.terminal.OutputTty;
+import ui.terminal.TerminalSession;
 
 @SuppressWarnings({"serial", "this-escape"})
 public class ConsolePanel extends JPanel {
 
-    private JTextPane consolePane;
-    private JTextField terminalInput;
+    private static final String OUTPUT = "output";
+    private static final String SHELL = "shell";
+
+    private final CardLayout cards = new CardLayout();
+    private final JPanel cardPanel = new JPanel(cards);
+    private final TerminalSession session;
+    private final JToggleButton outputTab = new JToggleButton("AUSGABE", true);
+    private final JToggleButton shellTab = new JToggleButton("TERMINAL");
 
     // Die beiden Unter-Panels für Ein-/Ausblenden
     private final JPanel contentPanel;
@@ -31,11 +39,20 @@ public class ConsolePanel extends JPanel {
         contentPanel = new JPanel(new BorderLayout());
         contentPanel.setOpaque(false);
 
-        // Header mit Titel und Schließen-Kreuz (✕)
-        JLabel titleLabel = new JLabel("  CONSOLE");
-        titleLabel.setForeground(t.foreground);
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 11f));
-        titleLabel.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        // Header mit Reitern und Schließen-Kreuz (✕)
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
+        tabs.setOpaque(false);
+        ButtonGroup group = new ButtonGroup();
+        for (JToggleButton tab : new JToggleButton[]{outputTab, shellTab}) {
+            tab.setForeground(t.foreground);
+            tab.setFont(tab.getFont().deriveFont(Font.BOLD, 11f));
+            tab.setFocusable(false);
+            tab.putClientProperty("JButton.buttonType", "toolBarButton");
+            group.add(tab);
+            tabs.add(tab);
+        }
+        outputTab.addActionListener(e -> showOutput());
+        shellTab.addActionListener(e -> showShell());
 
         JButton closeBtn = new JButton("✕");
         closeBtn.setForeground(t.foreground);
@@ -56,36 +73,16 @@ public class ConsolePanel extends JPanel {
             }
         };
         header.setOpaque(false);
-        header.add(titleLabel, BorderLayout.CENTER);
+        header.add(tabs, BorderLayout.CENTER);
         header.add(closeBtn, BorderLayout.EAST);
         contentPanel.add(header, BorderLayout.NORTH);
 
-        // Console Pane & Scroll
-        consolePane = new JTextPane();
-        consolePane.setBackground(t.background);
-        consolePane.setForeground(t.foreground);
-        consolePane.setFont(new Font("Consolas", Font.PLAIN, 14));
-        consolePane.setEditable(false);
-
-        ((javax.swing.text.DefaultCaret) consolePane.getCaret())
-            .setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
-
-        JScrollPane consoleScroll = new JScrollPane(consolePane);
-        consoleScroll.setBorder(null);
-        consoleScroll.setBackground(t.background);
-        consoleScroll.getViewport().setBackground(t.background);
-        contentPanel.add(consoleScroll, BorderLayout.CENTER);
-
-        // Terminal Input
-        terminalInput = new JTextField();
-        terminalInput.setBackground(t.backgroundLight);
-        terminalInput.setForeground(t.foreground);
-        terminalInput.setCaretColor(t.accentGreen);
-        terminalInput.setFont(new Font("Consolas", Font.PLAIN, 14));
-        terminalInput.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 0, 0, t.border),
-            BorderFactory.createEmptyBorder(8, 10, 8, 10)));
-        contentPanel.add(terminalInput, BorderLayout.SOUTH);
+        // Die beiden Terminals (Ausgabe und Shell)
+        session = new TerminalSession(t, this::onShellExit);
+        cardPanel.setBackground(t.background);
+        cardPanel.add(session.outputWidget(), OUTPUT);
+        cardPanel.add(session.shellContainer(), SHELL);
+        contentPanel.add(cardPanel, BorderLayout.CENTER);
 
 
         // ==========================================
@@ -154,33 +151,51 @@ public class ConsolePanel extends JPanel {
         return collapsed;
     }
 
-    public JTextPane getConsolePane() { return consolePane; }
-    public JTextField getTerminalInput() { return terminalInput; }
+    public OutputTty getOutput() { return session.output(); }
 
     public void log(String msg, Color color) {
-        SwingUtilities.invokeLater(() -> {
-            StyledDocument doc = consolePane.getStyledDocument();
-            if (doc.getLength() > TIDEProperties.CONSOLE_MAX_CHARS) {
-                try {
-                    doc.remove(0, TIDEProperties.CONSOLE_TRIM_CHARS);
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            }
-            Style style = consolePane.addStyle("style", null);
-            StyleConstants.setForeground(style, color);
-            try {
-                doc.insertString(doc.getLength(), msg, style);
-                if (config.TIDEPreferences.getConsoleAutoScroll()) {
-                    consolePane.setCaretPosition(doc.getLength());
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        });
+        session.print(msg, color);
+    }
+
+    /** Ausgabe-Reiter nach vorne holen (beim Starten eines Programms). */
+    public void showOutput() {
+        outputTab.setSelected(true);
+        cards.show(cardPanel, OUTPUT);
+        if (collapsed) setCollapsed(false);
+        SwingUtilities.invokeLater(() -> session.outputWidget().requestFocusInWindow());
+    }
+
+    private void showShell() {
+        cards.show(cardPanel, SHELL);
+        try {
+            JediTermWidget shell = session.ensureShell();
+            SwingUtilities.invokeLater(shell::requestFocusInWindow);
+        } catch (IOException | RuntimeException e) {
+            log("[TERMINAL] Shell konnte nicht gestartet werden: " + e.getMessage() + "\n", Color.RED);
+            showOutput();
+        }
+    }
+
+    private void onShellExit() {
+        log("[TERMINAL] Shell beendet. Der Reiter TERMINAL startet eine neue.\n", Color.GRAY);
+        showOutput();
+    }
+
+    /** Arbeitsverzeichnis der Shell; eine laufende Shell wird dort neu gestartet. */
+    public void setWorkingDirectory(File folder) {
+        if (session.setDirectory(folder) && shellTab.isSelected()) showShell();
+    }
+
+    /** True, wenn Tastenkürzel an das Terminal gehen sollen statt an die IDE. */
+    public boolean terminalWantsKeys(Component focusOwner) {
+        return session.wantsKeys(focusOwner);
+    }
+
+    public void shutdown() {
+        session.close();
     }
 
     public void clear() {
-        consolePane.setText("");
+        session.clear();
     }
 }

@@ -557,21 +557,11 @@ public class MainWindow extends JFrame {
 		btnHotSwap.addActionListener(e -> debugRunner.hotSwap());
 		modeSelector.addActionListener(e -> updateDynamicUI());
 
-		consolePanel.getTerminalInput().addKeyListener(new KeyAdapter() {
-				@Override public void keyPressed(KeyEvent e) {
-					if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-						String cmd = consolePanel.getTerminalInput().getText().trim();
-						if (!cmd.isEmpty()) {
-							projectRunner.executeCommand(cmd, false);
-							consolePanel.getTerminalInput().setText("");
-						}
-					}
-				}
-			});
-
 		// ── Globale Hotkeys ──────────────────────────────────────────────────
 		KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e -> {
 				if (e.getID() != KeyEvent.KEY_PRESSED) return false;
+				// Im Terminal gehören Strg+R, Strg+X, Strg+F usw. der Shell bzw. dem Programm
+				if (consolePanel.terminalWantsKeys(e.getComponent())) return false;
 
 				int mod = 0;
 				if (e.isControlDown()) mod |= InputEvent.CTRL_DOWN_MASK;
@@ -627,6 +617,7 @@ public class MainWindow extends JFrame {
 					// Language-Server-Prozesse sauber beenden, damit beim
 					// Beenden von ThIDE keine Prozesse zurückbleiben.
 					lsp.LspManager.getInstance().shutdownAll();
+					consolePanel.shutdown();
 
 					TIDEPreferences.saveWindowWidth(getWidth());
 					TIDEPreferences.saveWindowHeight(getHeight());
@@ -661,6 +652,7 @@ public class MainWindow extends JFrame {
 			fileTreePanel.updateFileTree(currentProjectFolder);
 			loadTXml(currentProjectFolder);
 			projectRunner.setCurrentProjectFolder(currentProjectFolder);
+			consolePanel.setWorkingDirectory(currentProjectFolder);
 			debugRunner.setCurrentProjectFolder(currentProjectFolder);
 			gitManager.setCurrentProjectFolder(currentProjectFolder);
 			globalSearchPanel.setSubsystems(currentProjectFolder);
@@ -816,6 +808,7 @@ public class MainWindow extends JFrame {
 			consolePanel.log("[INFO] Ordner geöffnet: " + currentProjectFolder.getName() + "\n", Color.CYAN);
 			loadTXml(currentProjectFolder);
 			projectRunner.setCurrentProjectFolder(currentProjectFolder);
+			consolePanel.setWorkingDirectory(currentProjectFolder);
 			debugRunner.setCurrentProjectFolder(currentProjectFolder);
 			gitManager.setCurrentProjectFolder(currentProjectFolder);
 			gitManager.checkGitStatusOnOpen();

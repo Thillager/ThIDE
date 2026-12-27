@@ -41,26 +41,8 @@ public class DebugSwapPython implements DebugRunner.DebugStrategy {
 		consolePanel.log("[DEBUG PYTHON] Befehle: n(ext), s(tep), c(ontinue), l(ist), q(uit), h(elp)\n", Color.YELLOW);
 
 		try {
-			ProcessBuilder pb = isWindows()
-			? new ProcessBuilder("cmd.exe", "/c", cmd)
-			: new ProcessBuilder("bash", "-c", cmd);
-			pb.directory(currentProjectFolder);
-			pb.redirectErrorStream(true);
-			Process p = pb.start();
-
-			new Thread(() -> {
-					try (BufferedReader r = new BufferedReader(
-							new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-						String line;
-						while ((line = r.readLine()) != null)
-						consolePanel.log(line + "\n", Color.WHITE);
-					} catch (IOException e) {
-						consolePanel.log("[DEBUG PYTHON] IO Error: " + e.getMessage() + "\n", Color.RED);
-					}
-				}).start();
-
-			return p;
-		} catch (IOException e) {
+			return consolePanel.getOutput().start(cmd, currentProjectFolder, null).process();
+		} catch (IOException | RuntimeException e) {
 			consolePanel.log("[DEBUG PYTHON] Fehler: " + e.getMessage() + "\n", Color.RED);
 			return null;
 		}
