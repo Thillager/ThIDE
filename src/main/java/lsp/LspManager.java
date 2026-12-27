@@ -153,7 +153,7 @@ public final class LspManager {
 	}
 
 	/** Sucht vom Ordner der Datei aufwärts nach der Projektwurzel. */
-	static File findProjectRoot(File dir) {
+	public static File findProjectRoot(File dir) {
 		if (dir == null) return null;
 		File start = dir.getAbsoluteFile();
 		File home = new File(System.getProperty("user.home"));

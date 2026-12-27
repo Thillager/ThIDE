@@ -13,6 +13,9 @@ import config.TIDEProperties;
 import lsp.LspClient;
 import lsp.LspCompletionProvider;
 import lsp.LspManager;
+import ai.AiAutoCompletion;
+import ai.AiCompletionProvider;
+import ai.AiService;
 
 import javax.swing.*;
 import java.awt.*;
@@ -502,6 +505,8 @@ public class EditorManager {
 	*                (und jeder andere offene) Tab derselben Sprache
 	*                automatisch auf LSP hochgestuft, siehe
 	*                upgradeTabsForLanguage().
+	*  - AI:         wortbasierte Vervollständigung, darüber die Vorschläge
+	*                eines lokalen Modells (Ollama), für alle Dateitypen.
 	*
 	* Eine bereits vorhandene AutoCompletion/LSP-Bindung für diesen Tab
 	* wird zuerst sauber entfernt (wichtig für refreshCompletionProviders,
@@ -543,11 +548,19 @@ public class EditorManager {
 					+ "' wird automatisch im Hintergrund vorbereitet (kann beim allerersten Mal etwas dauern) – "
 					+ "bis dahin Wortvervollständigung.\n", Color.ORANGE);
 			}
-			provider = installWordBasedCompletion(textArea, manageWordsBtn);
+			DefaultCompletionProvider words = mode == CompletionMode.AI
+			? createAiProvider(file) : new DefaultCompletionProvider();
+			provider = installWordBasedCompletion(textArea, words, manageWordsBtn);
 		}
 
-		AutoCompletion ac = client != null
-		? new lsp.LspAutoCompletion(provider) : new AutoCompletion(provider);
+		AutoCompletion ac;
+		if (client != null) {
+			ac = new lsp.LspAutoCompletion(provider);
+		} else if (provider instanceof AiCompletionProvider aiProvider) {
+			ac = new AiAutoCompletion(aiProvider, textArea, file, TIDEPreferences::getAiAutoImport);
+		} else {
+			ac = new AutoCompletion(provider);
+		}
 		ac.setAutoCompleteSingleChoices(false);
 		// Auch LSP-Vorschläge automatisch beim Tippen anzeigen.
 		// Die Anfrage ist zeitlich begrenzt (300 ms) und wird durch die
@@ -560,9 +573,26 @@ public class EditorManager {
 		autoCompletions.put(sp, ac);
 	}
 
+	/** Erzeugt den Provider für den KI-Modus und bereitet Ollama im Hintergrund vor. */
+	private AiCompletionProvider createAiProvider(File file) {
+		prepareAi();
+		return new AiCompletionProvider(AiService.getInstance(), file.getName(),
+			TIDEPreferences::getAiSuggestionCount, message -> {
+				consolePanel.log("[KI] " + message + "\n", Color.ORANGE);
+				AiService.getInstance().forgetModel();
+				prepareAi();
+			}, message -> consolePanel.log("[KI] " + message + "\n", Color.ORANGE));
+	}
+
+	private void prepareAi() {
+		AiService.getInstance().prepareAsync(TIDEPreferences.getAiModel(),
+			(message, problem) -> consolePanel.log("[KI] " + message + "\n", problem ? Color.ORANGE : Color.CYAN));
+	}
+
 	/** Baut die bisherige, wortbasierte Vervollständigung für einen Tab auf und verdrahtet den "Wörter"-Button. */
-	private DefaultCompletionProvider installWordBasedCompletion(RSyntaxTextArea textArea, JButton manageWordsBtn) {
-		DefaultCompletionProvider provider = createCompletionProvider(textArea);
+	private DefaultCompletionProvider installWordBasedCompletion(RSyntaxTextArea textArea,
+		DefaultCompletionProvider provider, JButton manageWordsBtn) {
+		addInitialWords(textArea, provider);
 
 		Set<String> knownWords = new HashSet<>();
 		String[] initialKeywords = {"public", "private", "static", "void", "class", "import",
@@ -625,6 +655,9 @@ public class EditorManager {
 
 		if (TIDEPreferences.getCompletionMode() != CompletionMode.LSP) {
 			LspManager.getInstance().shutdownAll();
+		}
+		if (TIDEPreferences.getCompletionMode() != CompletionMode.AI) {
+			AiService.getInstance().shutdownAsync();
 		}
 	}
 
@@ -804,8 +837,7 @@ public class EditorManager {
 		return tab != null ? openFiles.get(tab) : null;
 	}
 
-	private DefaultCompletionProvider createCompletionProvider(RSyntaxTextArea textArea) {
-		DefaultCompletionProvider provider = new DefaultCompletionProvider();
+	private void addInitialWords(RSyntaxTextArea textArea, DefaultCompletionProvider provider) {
 		Set<String> seen = new HashSet<>();
 
 		for (String kw : new String[]{"public", "private", "static", "void", "class", "import",
@@ -821,8 +853,6 @@ public class EditorManager {
 				}
 			}
 		}
-
-		return provider;
 	}
 
 	private void onFileOpened(File file) {

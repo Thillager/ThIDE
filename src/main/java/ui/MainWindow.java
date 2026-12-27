@@ -617,6 +617,7 @@ public class MainWindow extends JFrame {
 					// Language-Server-Prozesse sauber beenden, damit beim
 					// Beenden von ThIDE keine Prozesse zurückbleiben.
 					lsp.LspManager.getInstance().shutdownAll();
+					ai.AiService.getInstance().stopOwnServer();
 					consolePanel.shutdown();
 
 					TIDEPreferences.saveWindowWidth(getWidth());

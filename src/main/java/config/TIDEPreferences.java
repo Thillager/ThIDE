@@ -153,6 +153,16 @@ public class TIDEPreferences {
 		prefs.put("completionMode", (mode == null ? CompletionMode.WORD_BASED : mode).name());
 	}
 
+	// ── KI-Vervollständigung (Ollama) ────────────────────────────────────
+	public static String getAiModel()                { return prefs.get("aiModel", ""); }
+	public static void   saveAiModel(String model)   { prefs.put("aiModel", model == null ? "" : model); }
+
+	public static int  getAiSuggestionCount()        { return prefs.getInt("aiSuggestionCount", 3); }
+	public static void saveAiSuggestionCount(int n)  { prefs.putInt("aiSuggestionCount", n); }
+
+	public static boolean getAiAutoImport()             { return prefs.getBoolean("aiAutoImport", true); }
+	public static void    saveAiAutoImport(boolean val) { prefs.putBoolean("aiAutoImport", val); }
+
 	public static void saveCustomStartCommand(String command) {
 		prefs.put("customStartCommand", command == null ? "" : command);
 	}

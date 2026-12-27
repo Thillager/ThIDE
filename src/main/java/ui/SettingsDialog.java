@@ -262,7 +262,7 @@ public class SettingsDialog {
 		content.add(Box.createVerticalStrut(12));
 
 		// ── Codevervollständigung: Wortbasiert vs. LSP ─────────────
-		JPanel completionPanel = createSection("Codevervollständigung", 150);
+		JPanel completionPanel = createSection("Codevervollständigung", 160);
 
 		JLabel completionModeLabel = new JLabel("Modus: ");
 		completionModeLabel.setForeground(currentTheme.foregroundDim);
@@ -270,9 +270,13 @@ public class SettingsDialog {
 
 		String OPT_WORD = "Einfach (wortbasiert)";
 		String OPT_LSP  = "Intelligent (Language Server Protocol)";
-		JComboBox<String> completionModeBox = new JComboBox<>(new String[]{ OPT_WORD, OPT_LSP });
-		completionModeBox.setSelectedItem(
-			TIDEPreferences.getCompletionMode() == config.CompletionMode.LSP ? OPT_LSP : OPT_WORD);
+		String OPT_AI   = "KI (lokal mit Ollama)";
+		JComboBox<String> completionModeBox = new JComboBox<>(new String[]{ OPT_WORD, OPT_LSP, OPT_AI });
+		completionModeBox.setSelectedItem(switch (TIDEPreferences.getCompletionMode()) {
+			case WORD_BASED -> OPT_WORD;
+			case LSP        -> OPT_LSP;
+			case AI         -> OPT_AI;
+		});
 		completionModeBox.setMaximumSize(new Dimension(320, 28));
 		completionModeBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 		completionModeBox.setBackground(currentTheme.backgroundLight);
@@ -300,6 +304,21 @@ public class SettingsDialog {
 		completionHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		completionPanel.add(Box.createVerticalStrut(8));
 		completionPanel.add(completionHint);
+
+		AiSettingsPanel aiPanel = new AiSettingsPanel(currentTheme);
+		completionPanel.add(Box.createVerticalStrut(8));
+		completionPanel.add(aiPanel);
+		Runnable showAiPanel = () -> {
+			boolean ai = completionModeBox.getSelectedItem() == OPT_AI;
+			aiPanel.setVisible(ai);
+			completionHint.setVisible(!ai); // beschreibt nur die anderen Modi
+			completionPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, ai ? 330 : 160));
+			// Erst jetzt wird Ollama gestartet und nach Modellen gefragt.
+			if (ai) aiPanel.loadModels();
+			content.revalidate();
+		};
+		completionModeBox.addActionListener(e -> showAiPanel.run());
+		showAiPanel.run();
 
 		content.add(completionPanel);
 		content.add(Box.createVerticalStrut(12));
@@ -583,7 +602,10 @@ public class SettingsDialog {
 
 				// Codevervollständigung: Modus (Server-Beschaffung läuft vollautomatisch)
 				config.CompletionMode newCompletionMode = completionModeBox.getSelectedItem() == OPT_LSP
-				? config.CompletionMode.LSP : config.CompletionMode.WORD_BASED;
+				? config.CompletionMode.LSP
+				: completionModeBox.getSelectedItem() == OPT_AI
+				? config.CompletionMode.AI : config.CompletionMode.WORD_BASED;
+				aiPanel.save();
 				TIDEPreferences.saveCompletionMode(newCompletionMode);
 				if (editorManager != null) editorManager.refreshCompletionProviders();
 
@@ -625,7 +647,12 @@ public class SettingsDialog {
 
 		dialog.add(scrollPane, BorderLayout.CENTER);
 		dialog.add(btnPanel,   BorderLayout.SOUTH);
-		dialog.setVisible(true);
+		dialog.setVisible(true); // modal: kehrt erst nach dem Schließen zurück
+
+		// Wurde Ollama nur zum Auflisten gestartet (z. B. "Abbrechen"), wieder beenden.
+		if (TIDEPreferences.getCompletionMode() != config.CompletionMode.AI) {
+			aiPanel.close();
+		}
 	}
 
 	private JPanel createSection(String title, int height) {

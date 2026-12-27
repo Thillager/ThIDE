@@ -16,10 +16,15 @@ package config;
  *              lsp.LspProvisioner - ohne dass der Nutzer etwas eintragen
  *              muss). Nur wenn dieser Modus aktiv ist, wird überhaupt ein
  *              Server-Prozess gestartet.
+ *
+ * AI         → Die wortbasierte Vervollständigung mit Vorschlägen eines
+ *              lokalen Sprachmodells oben drüber. ThIDE startet dafür bei
+ *              Bedarf Ollama (siehe ai.AiService).
  */
 public enum CompletionMode {
     WORD_BASED,
-    LSP;
+    LSP,
+    AI;
 
     public static CompletionMode fromString(String value) {
         if (value == null) return WORD_BASED;
