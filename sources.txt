@@ -1,0 +1,17 @@
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\ai\AiTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\ai\FakeOllama.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\config\CompletionModeTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\config\LanguageManagerTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\config\ThemeTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\config\TIDEPreferencesTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\config\TIDEPropertiesTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\FakeLspServer.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\JsonEdgeCaseTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\JsonTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\LspClientTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\LspCompletionProviderTest .java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\LspSetupTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\LspTestSupport.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\lsp\TarExtractorTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\model\FileNodeTest.java
+D:\Projekte\java\Thillagers_Anfaenger_IDE\src\test\java\ui\terminal\TerminalTest.java

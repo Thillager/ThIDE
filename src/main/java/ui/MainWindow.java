@@ -880,7 +880,7 @@ public class MainWindow extends JFrame {
 	private static String colorToHex(Color c) {
 		return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
 	}
-
+	
 	public void setSelectedMode(String mode) {
 		modeSelector.setSelectedItem(mode);
 	}
