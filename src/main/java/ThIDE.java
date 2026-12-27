@@ -22,7 +22,6 @@ public class ThIDE {
 				Class.forName("com.sun.jna.platform.win32.Shell32");
 			}
 		} catch (Throwable t) {
-			// 'Throwable' fängt im Gegensatz zu 'Exception' auch LinkageError/UnsatisfiedLinkError ab
 		}
 
 		// ── 1. HARDWARE-BESCHLEUNIGUNG ──────────────────────────────────────
