@@ -4,6 +4,7 @@ import ui.MainWindow;
 import update.UpdateManager;
 import config.TIDEPreferences;
 import config.Theme;
+import cli.Parameters;
 
 import javax.swing.*;
 import java.awt.*;
@@ -11,6 +12,10 @@ import java.awt.*;
 public class ThIDE {
 
 	public static void main(String[] args) {
+		if (Parameters.handleStartupParameters(args)) {
+			return;
+		}
+
 		String os = System.getProperty("os.name", "").toLowerCase();
 
 		try {
@@ -66,6 +71,7 @@ public class ThIDE {
 
 		String savedTheme = config.TIDEPreferences.getTheme();
 		config.Theme currentTheme = config.Theme.byName(savedTheme);
+		Parameters.printParameters(args);
 
 		// ── 2. FlatLaf-Theme ─────────────────────────────────────────────────
 		// Das eigentliche Theme (korrekte FlatLaf-LnF-Klasse bzw. für Fire/
@@ -77,6 +83,10 @@ public class ThIDE {
 		// Tabelle ersetzt und solche Vorab-Overrides dabei verwirft.
 
 		// ── 3. GUI START ───────────────────────────────────────────────────
-		SwingUtilities.invokeLater(() -> new MainWindow().setVisible(true));
+		SwingUtilities.invokeLater(() -> {
+				MainWindow window = new MainWindow();
+				window.setVisible(true);
+				cli.IpcBridge.startServer();
+			});
 	}
 }

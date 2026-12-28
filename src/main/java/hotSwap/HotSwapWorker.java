@@ -4,13 +4,13 @@ import java.io.*;
 import java.lang.reflect.Method;
 import java.nio.file.*;
 import java.util.*;
-
+import cli.DebugMode;
 
 public class HotSwapWorker {
 
 	public static void main(String[] args) {
 		if (args.length < 2) {
-			System.out.println("ERR Aufruf: HotSwapWorker <outFolder> <debugPort>");
+			DebugMode.err("ERR Aufruf: HotSwapWorker <outFolder> <debugPort>");
 			System.exit(1);
 		}
 
@@ -19,7 +19,7 @@ public class HotSwapWorker {
 		try {
 			debugPort = Integer.parseInt(args[1]);
 		} catch (NumberFormatException e) {
-			System.out.println("ERR Ungültiger Port: " + args[1]);
+			DebugMode.err("ERR Ungültiger Port: " + args[1]);
 			System.exit(1);
 			return;
 		}
@@ -28,12 +28,12 @@ public class HotSwapWorker {
 		try {
 			collectClassBytes(outFolder, "", classBytes);
 		} catch (IOException e) {
-			System.out.println("ERR Lesen der .class-Dateien: " + e.getMessage());
+			DebugMode.err("ERR Lesen der .class-Dateien: " + e.getMessage());
 			System.exit(1);
 		}
 
 		if (classBytes.isEmpty()) {
-			System.out.println("ERR Keine .class-Dateien in " + outFolder);
+			DebugMode.err("ERR Keine .class-Dateien in " + outFolder);
 			System.exit(1);
 		}
 
@@ -76,7 +76,7 @@ public class HotSwapWorker {
 				}
 			}
 			if (socketConn == null) {
-				System.out.println("ERR Kein SocketAttach-Connector gefunden");
+				DebugMode.err("ERR Kein SocketAttach-Connector gefunden");
 				return;
 			}
 
@@ -111,18 +111,18 @@ public class HotSwapWorker {
 
 			if (redefMap.isEmpty()) {
 				vmDispose.invoke(vm);
-				System.out.println("WARN Keine passenden Klassen im Zielprozess – läuft der Debug-Prozess noch?");
+				DebugMode.log("WARN Keine passenden Klassen im Zielprozess – läuft der Debug-Prozess noch?");
 				return;
 			}
 
 			vmRedefine.invoke(vm, redefMap);
 			vmDispose.invoke(vm);
 
-			System.out.println("OK " + matched + "/" + classBytes.size());
+			DebugMode.log("OK " + matched + "/" + classBytes.size());
 
 		} catch (Exception e) {
 			Throwable cause = e.getCause() != null ? e.getCause() : e;
-			System.out.println("ERR " + cause.getMessage());
+			DebugMode.err("ERR " + cause.getMessage());
 		}
 	}
 

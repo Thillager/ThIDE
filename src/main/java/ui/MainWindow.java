@@ -273,6 +273,7 @@ public class MainWindow extends JFrame {
 		updateManager     = new UpdateManager(this, consolePanel, TIDEProperties.APP_VERSION, TIDEProperties.GITHUB_REPO);
 		aboutDialog       = new AboutDialog(this, TIDEProperties.APP_VERSION, TIDEProperties.GITHUB_REPO, updateManager);
 		fileTreePanel     = new FileTreePanel(this, consolePanel, file -> editorManager.openFileInEditor(file));
+		cli.SmallParameters.setFileTreePanel(fileTreePanel);
 
 		gitManager.setOnRefreshFileTree(() -> { fileTreePanel.updateFileTree(currentProjectFolder); revalidate(); repaint(); });
 		gitManager.setOnSaveCurrentFile(() -> editorManager.saveCurrentFile());
@@ -650,6 +651,7 @@ public class MainWindow extends JFrame {
 		String lastFolder = TIDEPreferences.getLastFolder();
 		if (lastFolder != null) {
 			currentProjectFolder = new File(lastFolder);
+			cli.SmallParameters.setCurrentProjectFolder(currentProjectFolder);
 			fileTreePanel.updateFileTree(currentProjectFolder);
 			loadTXml(currentProjectFolder);
 			projectRunner.setCurrentProjectFolder(currentProjectFolder);
@@ -805,6 +807,7 @@ public class MainWindow extends JFrame {
 		chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
 		if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
 			currentProjectFolder = chooser.getSelectedFile();
+			cli.SmallParameters.setCurrentProjectFolder(currentProjectFolder);
 			fileTreePanel.updateFileTree(currentProjectFolder);
 			consolePanel.log("[INFO] Ordner geöffnet: " + currentProjectFolder.getName() + "\n", Color.CYAN);
 			loadTXml(currentProjectFolder);

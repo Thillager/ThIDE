@@ -197,7 +197,6 @@ public class FileTreePanel extends JScrollPane {
 			popup.add(neuDatei);
 			popup.add(neuOrdner);
 			popup.addSeparator();
-			popup.add(umbenennen);
 			popup.add(delete);
 			popup.addSeparator();
 			popup.add(explorer);
