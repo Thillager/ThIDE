@@ -110,7 +110,7 @@ public final class AiService {
 			OllamaClient.Model model = choose(loadModels(), wantedModel);
 			if (requested != generation) return;
 			if (model == null) {
-				log.accept("Kein geeignetes Modell heruntergeladen. Beispiel: ollama pull qwen2.5-coder:1.5b", true);
+				log.accept("Kein geeignetes Modell heruntergeladen. Beispiel: ollama pull qwen2.5-coder:1.5b-base", true);
 				return;
 			}
 			if (!wantedModel.isBlank() && !model.name().equals(wantedModel)) {
