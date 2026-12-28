@@ -4,13 +4,12 @@ import java.io.*;
 import java.lang.reflect.Method;
 import java.nio.file.*;
 import java.util.*;
-import cli.DebugMode;
 
 public class HotSwapWorker {
 
 	public static void main(String[] args) {
 		if (args.length < 2) {
-			DebugMode.err("ERR Aufruf: HotSwapWorker <outFolder> <debugPort>");
+			System.err.println("ERR Aufruf: HotSwapWorker <outFolder> <debugPort>");
 			System.exit(1);
 		}
 
@@ -19,7 +18,7 @@ public class HotSwapWorker {
 		try {
 			debugPort = Integer.parseInt(args[1]);
 		} catch (NumberFormatException e) {
-			DebugMode.err("ERR Ungültiger Port: " + args[1]);
+			System.err.println("ERR Ungültiger Port: " + args[1]);
 			System.exit(1);
 			return;
 		}
@@ -28,12 +27,12 @@ public class HotSwapWorker {
 		try {
 			collectClassBytes(outFolder, "", classBytes);
 		} catch (IOException e) {
-			DebugMode.err("ERR Lesen der .class-Dateien: " + e.getMessage());
+			System.err.println("ERR Lesen der .class-Dateien: " + e.getMessage());
 			System.exit(1);
 		}
 
 		if (classBytes.isEmpty()) {
-			DebugMode.err("ERR Keine .class-Dateien in " + outFolder);
+			System.err.println("ERR Keine .class-Dateien in " + outFolder);
 			System.exit(1);
 		}
 
@@ -65,7 +64,7 @@ public class HotSwapWorker {
 
 			// vmm.attachingConnectors() → List<AttachingConnector>
 			List<?> connectors = (List<?>) vmm.getClass()
-			.getMethod("attachingConnectors").invoke(vmm);
+					.getMethod("attachingConnectors").invoke(vmm);
 
 			// SocketAttachingConnector suchen
 			Object socketConn = null;
@@ -76,7 +75,7 @@ public class HotSwapWorker {
 				}
 			}
 			if (socketConn == null) {
-				DebugMode.err("ERR Kein SocketAttach-Connector gefunden");
+				System.err.println("ERR Kein SocketAttach-Connector gefunden");
 				return;
 			}
 
@@ -85,9 +84,9 @@ public class HotSwapWorker {
 			for (Map.Entry<String, Object> e : params.entrySet()) {
 				String key = e.getKey().toLowerCase();
 				if (key.equals("host") || key.equals("hostname"))
-				argSetValue.invoke(e.getValue(), "127.0.0.1");
+					argSetValue.invoke(e.getValue(), "127.0.0.1");
 				if (key.equals("port") || key.equals("address"))
-				argSetValue.invoke(e.getValue(), String.valueOf(debugPort));
+					argSetValue.invoke(e.getValue(), String.valueOf(debugPort));
 			}
 
 			// attach → VirtualMachine
@@ -111,18 +110,18 @@ public class HotSwapWorker {
 
 			if (redefMap.isEmpty()) {
 				vmDispose.invoke(vm);
-				DebugMode.log("WARN Keine passenden Klassen im Zielprozess – läuft der Debug-Prozess noch?");
+				System.out.println("WARN Keine passenden Klassen im Zielprozess – läuft der Debug-Prozess noch?");
 				return;
 			}
 
 			vmRedefine.invoke(vm, redefMap);
 			vmDispose.invoke(vm);
 
-			DebugMode.log("OK " + matched + "/" + classBytes.size());
+			System.out.println("OK " + matched + "/" + classBytes.size());
 
 		} catch (Exception e) {
 			Throwable cause = e.getCause() != null ? e.getCause() : e;
-			DebugMode.err("ERR " + cause.getMessage());
+			System.err.println("ERR " + cause.getMessage());
 		}
 	}
 
