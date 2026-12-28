@@ -142,7 +142,7 @@ public class TIDEPreferences {
 	// Wortbasiert (bisheriges Verhalten) vs. intelligent über Language
 	// Server Protocol. Der LSP-Modus startet Server-Prozesse nur, wenn er
 	// hier auch tatsächlich aktiv ist. Die passenden Server (Java: Eclipse
-		// JDT LS, Python: python-lsp-server) werden dann vollautomatisch im
+	// JDT LS, Python: python-lsp-server) werden dann vollautomatisch im
 	// Hintergrund beschafft und gestartet - siehe lsp.LspProvisioner /
 	// lsp.LspManager. Es gibt bewusst keine Einstellung für ein manuelles
 	// Server-Kommando, dafür ist nichts einzutragen.
@@ -165,6 +165,16 @@ public class TIDEPreferences {
 
 	public static void saveCustomStartCommand(String command) {
 		prefs.put("customStartCommand", command == null ? "" : command);
+	}
+
+	public static String getEditorFontFamily() {
+		return prefs.get("editorFontFamily", "Consolas");
+	}
+
+	public static void saveEditorFontFamily(String fontFamily) {
+		if (fontFamily != null && !fontFamily.isBlank()) {
+			prefs.put("editorFontFamily", fontFamily);
+		}
 	}
 
 	public static String getCustomStartCommand() {

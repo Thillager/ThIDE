@@ -50,6 +50,71 @@ public class SettingsDialog {
 		content.setBackground(currentTheme.background);
 		content.setBorder(new EmptyBorder(15, 20, 10, 20));
 
+		// ── Schriftart & Schriftgröße ────────────────────────────
+		JPanel fontPanel = createSection("Editor-Schriftart & -größe / Font", 145);
+		fontPanel.setLayout(new BoxLayout(fontPanel, BoxLayout.Y_AXIS));
+
+		String[] availableFonts = GraphicsEnvironment
+		.getLocalGraphicsEnvironment()
+		.getAvailableFontFamilyNames();
+
+		JComboBox<String> fontFamilyBox = new JComboBox<>(availableFonts);
+		String currentFontFamily = TIDEPreferences.getEditorFontFamily();
+		fontFamilyBox.setSelectedItem(currentFontFamily);
+		fontFamilyBox.setMaximumSize(new Dimension(280, 28));
+		fontFamilyBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+		fontFamilyBox.setBackground(currentTheme.backgroundLight);
+		fontFamilyBox.setForeground(currentTheme.foreground);
+
+		JLabel fontFamilyLabel = new JLabel("Schriftart:");
+		fontFamilyLabel.setForeground(currentTheme.foregroundDim);
+		fontFamilyLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+		JPanel fontFamilyRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+		fontFamilyRow.setBackground(currentTheme.background);
+		fontFamilyRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+		fontFamilyRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+		fontFamilyRow.add(fontFamilyLabel);
+		fontFamilyRow.add(Box.createHorizontalStrut(8));
+		fontFamilyRow.add(fontFamilyBox);
+
+		fontPanel.add(fontFamilyRow);
+		fontPanel.add(Box.createVerticalStrut(6));
+
+		int currentSize = TIDEPreferences.getEditorFontSize();
+		JLabel fontSizeLabel = new JLabel(currentSize + " pt");
+		fontSizeLabel.setForeground(currentTheme.foregroundDim);
+		fontSizeLabel.setFont(new Font(currentFontFamily, Font.PLAIN, 13));
+
+		JSlider fontSlider = new JSlider(8, 28, currentSize);
+		fontSlider.setBackground(currentTheme.background);
+		fontSlider.setForeground(currentTheme.foregroundDim);
+		fontSlider.setMajorTickSpacing(4);
+		fontSlider.setMinorTickSpacing(1);
+		fontSlider.setPaintTicks(true);
+		fontSlider.setPaintLabels(true);
+		fontSlider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
+		fontSlider.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+		fontSlider.addChangeListener(e -> fontSizeLabel.setText(fontSlider.getValue() + " pt"));
+		fontFamilyBox.addActionListener(e -> {
+				String selected = (String) fontFamilyBox.getSelectedItem();
+				if (selected != null) {
+					fontSizeLabel.setFont(new Font(selected, Font.PLAIN, 13));
+				}
+			});
+
+		JPanel fontRow = new JPanel(new BorderLayout(8, 0));
+		fontRow.setBackground(currentTheme.background);
+		fontRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
+		fontRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+		fontRow.add(fontSlider, BorderLayout.CENTER);
+		fontRow.add(fontSizeLabel, BorderLayout.EAST);
+
+		fontPanel.add(fontRow);
+		content.add(fontPanel);
+		content.add(Box.createVerticalStrut(12));
+
 		// ── Sprache ──────────────────────────────────────────────
 		JPanel langPanel = createSection("Sprache / Language");
 
@@ -189,37 +254,6 @@ public class SettingsDialog {
 		content.add(themePanel);
 		content.add(Box.createVerticalStrut(12));
 
-		// ── Schriftgröße ─────────────────────────────────────────
-		JPanel fontPanel = createSection("Editor-Schriftgröße / Font Size");
-
-		int currentSize = TIDEPreferences.getEditorFontSize();
-		JLabel fontSizeLabel = new JLabel(currentSize + " pt");
-		fontSizeLabel.setForeground(currentTheme.foregroundDim);
-		fontSizeLabel.setFont(new Font("Consolas", Font.PLAIN, 13));
-
-		JSlider fontSlider = new JSlider(8, 28, currentSize);
-		fontSlider.setBackground(currentTheme.background);
-		fontSlider.setForeground(currentTheme.foregroundDim);
-		fontSlider.setMajorTickSpacing(4);
-		fontSlider.setMinorTickSpacing(1);
-		fontSlider.setPaintTicks(true);
-		fontSlider.setPaintLabels(true);
-		fontSlider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
-		fontSlider.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-		fontSlider.addChangeListener(e -> fontSizeLabel.setText(fontSlider.getValue() + " pt"));
-
-		JPanel fontRow = new JPanel(new BorderLayout(8, 0));
-		fontRow.setBackground(currentTheme.background);
-		fontRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
-		fontRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-		fontRow.add(fontSlider, BorderLayout.CENTER);
-		fontRow.add(fontSizeLabel, BorderLayout.EAST);
-
-		fontPanel.add(fontRow);
-		content.add(fontPanel);
-		content.add(Box.createVerticalStrut(12));
-
 		// -- Auto stop --------------------------------------------
 		JPanel auStPanel = createSection("Stop when to many resources are used");
 
@@ -273,10 +307,10 @@ public class SettingsDialog {
 		String OPT_AI   = "KI (lokal mit Ollama)";
 		JComboBox<String> completionModeBox = new JComboBox<>(new String[]{ OPT_WORD, OPT_LSP, OPT_AI });
 		completionModeBox.setSelectedItem(switch (TIDEPreferences.getCompletionMode()) {
-			case WORD_BASED -> OPT_WORD;
-			case LSP        -> OPT_LSP;
-			case AI         -> OPT_AI;
-		});
+				case WORD_BASED -> OPT_WORD;
+				case LSP        -> OPT_LSP;
+				case AI         -> OPT_AI;
+			});
 		completionModeBox.setMaximumSize(new Dimension(320, 28));
 		completionModeBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 		completionModeBox.setBackground(currentTheme.backgroundLight);
@@ -290,7 +324,7 @@ public class SettingsDialog {
 		completionPanel.add(completionModeRow);
 
 		// Kein Eingabefeld nötig: Der passende Language-Server (Java: Eclipse
-			// JDT LS, Python: python-lsp-server) wird beim ersten Öffnen einer
+		// JDT LS, Python: python-lsp-server) wird beim ersten Öffnen einer
 		// entsprechenden Datei im LSP-Modus vollautomatisch im Hintergrund
 		// heruntergeladen bzw. installiert und gestartet - siehe
 		// lsp.LspProvisioner. Fortschritt wird in der Konsole angezeigt.
@@ -577,6 +611,19 @@ public class SettingsDialog {
 		btnCancel.addActionListener(e -> dialog.dispose());
 
 		btnApply.addActionListener(e -> {
+				// Schriftart & Schriftgröße
+				String newFontFamily = (String) fontFamilyBox.getSelectedItem();
+				if (newFontFamily != null) {
+					TIDEPreferences.saveEditorFontFamily(newFontFamily);
+					if (editorManager != null) {
+						// Methode in EditorManager analog zu applyFontSizeToAllEditors(...) ergänzen:
+						// editorManager.applyFontFamilyToAllEditors(newFontFamily);
+					}
+				}
+
+				int newSize = fontSlider.getValue();
+				TIDEPreferences.saveEditorFontSize(newSize);
+				if (editorManager != null) editorManager.applyFontSizeToAllEditors(newSize);
 				// Sprache
 				LanguageManager.Language selectedLang = (LanguageManager.Language) langBox.getSelectedItem();
 				LanguageManager.set(selectedLang);
@@ -587,7 +634,6 @@ public class SettingsDialog {
 				if (editorManager != null) editorManager.updateUIWithLocale(locale);
 
 				// Schriftgröße
-				int newSize = fontSlider.getValue();
 				TIDEPreferences.saveEditorFontSize(newSize);
 				if (editorManager != null) editorManager.applyFontSizeToAllEditors(newSize);
 
