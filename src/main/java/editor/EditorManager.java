@@ -88,18 +88,6 @@ public class EditorManager {
 			});
 	}
 
-	public void applyFontSizeToAllEditors(int size) {
-		for (int i = 0; i < editorTabs.getTabCount(); i++) {
-			Component tab = editorTabs.getComponentAt(i);
-			if (tab instanceof RTextScrollPane sp) {
-				Component view = sp.getViewport().getView();
-				if (view instanceof RSyntaxTextArea textArea) {
-					textArea.setFont(new Font(TIDEProperties.EDITOR_FONT, Font.PLAIN, TIDEPreferences.getEditorFontSize()));
-				}
-			}
-		}
-	}
-
 	public void updateUIWithLocale(Locale neueLocale) {
 		Locale.setDefault(neueLocale);
 		for (int i = 0; i < editorTabs.getTabCount(); i++) {
@@ -312,9 +300,9 @@ public class EditorManager {
 
 			textArea.setCodeFoldingEnabled(true);
 
-			textArea.setFont(new Font(TIDEProperties.EDITOR_FONT, Font.PLAIN, TIDEPreferences.getEditorFontSize()));
+			textArea.setFont(config.Fonts.editor());
 			applyTheme(textArea);
-			textArea.setFont(new Font(TIDEProperties.EDITOR_FONT, Font.PLAIN, TIDEPreferences.getEditorFontSize()));
+			textArea.setFont(config.Fonts.editor());
 			textArea.setCaretColor(Color.WHITE);
 
 			float[] sharedDynIntensity = { 0.0f };
@@ -406,6 +394,7 @@ public class EditorManager {
 			sp.getVerticalScrollBar().setUnitIncrement(
 				textArea.getFontMetrics(textArea.getFont()).getHeight());
 			sp.setBorder(null);
+			config.Fonts.applyToEditor(sp, textArea);
 
 			JPanel tabHeader = new JPanel(new BorderLayout(5, 0));
 			tabHeader.setOpaque(false);
@@ -423,7 +412,7 @@ public class EditorManager {
 			manageWordsBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 			manageWordsBtn.setToolTipText("Gelernte Wörter verwalten / löschen");
 
-			JButton closeBtn = new JButton("×");
+			JButton closeBtn = new JButton(new ui.SymbolIcon(ui.SymbolIcon.Type.CLOSE, 12));
 			closeBtn.setBorder(null);
 			closeBtn.setContentAreaFilled(false);
 			closeBtn.setFocusPainted(false);

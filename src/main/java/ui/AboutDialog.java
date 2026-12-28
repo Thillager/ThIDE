@@ -36,22 +36,22 @@ public class AboutDialog {
 		infoPanel.setBackground(t.background);
 
 		JLabel titleLabel = new JLabel(LanguageManager.t("AboutDialog.headline"));
-		titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
+		titleLabel.setFont(config.Fonts.ui("Segoe UI", Font.BOLD, 16));
 		titleLabel.setForeground(t.foreground);
 		titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
 		JLabel versionLabel = new JLabel("Version " + appVersion);
-		versionLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+		versionLabel.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 13));
 		versionLabel.setForeground(t.foregroundDim);
 		versionLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
 		JLabel repoLabel = new JLabel("github.com/" + githubRepo);
-		repoLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+		repoLabel.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 12));
 		repoLabel.setForeground(t.accent);
 		repoLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
 		JLabel descLabel = new JLabel(LanguageManager.t("AboutDialog.slogan"));
-		descLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+		descLabel.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 12));
 		descLabel.setForeground(t.foregroundDim);
 		descLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 

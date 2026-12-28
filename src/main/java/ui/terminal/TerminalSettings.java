@@ -27,10 +27,7 @@ class TerminalSettings extends DefaultSettingsProvider {
 
     @Override public float getTerminalFontSize() { return 14f; }
 
-    @Override public Font getTerminalFont() {
-        Font consolas = new Font("Consolas", Font.PLAIN, 14);
-        return consolas.getFamily().equalsIgnoreCase("Consolas") ? consolas : new Font(Font.MONOSPACED, Font.PLAIN, 14);
-    }
+    @Override public Font getTerminalFont() { return config.Fonts.terminal(14); }
 
     @Override public int getBufferMaxLinesCount() { return 5000; }
     @Override public boolean audibleBell() { return false; }

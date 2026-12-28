@@ -54,7 +54,7 @@ public class ConsolePanel extends JPanel {
         outputTab.addActionListener(e -> showOutput());
         shellTab.addActionListener(e -> showShell());
 
-        JButton closeBtn = new JButton("✕");
+        JButton closeBtn = new JButton(new SymbolIcon(SymbolIcon.Type.CLOSE, 12));
         closeBtn.setForeground(t.foreground);
         closeBtn.setOpaque(false);
         closeBtn.setContentAreaFilled(false);
@@ -98,7 +98,7 @@ public class ConsolePanel extends JPanel {
         };
         buttonPanel.setOpaque(false);
 
-        JButton expandBtn = new JButton("⊞");
+        JButton expandBtn = new JButton(new SymbolIcon(SymbolIcon.Type.EXPAND, 14));
         expandBtn.setForeground(t.foreground);
         expandBtn.setOpaque(false);
         expandBtn.setContentAreaFilled(false);

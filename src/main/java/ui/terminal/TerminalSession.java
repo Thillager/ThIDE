@@ -23,7 +23,7 @@ public class TerminalSession {
     public TerminalSession(Theme theme, Runnable onShellExit) {
         this.settings = new TerminalSettings(theme);
         this.onShellExit = onShellExit;
-        this.outputWidget = new JediTermWidget(settings);
+        this.outputWidget = new TerminalWidget(settings);
         outputWidget.setTtyConnector(output);
         outputWidget.start();
         shellContainer.setBackground(theme.background);
@@ -42,7 +42,7 @@ public class TerminalSession {
         closeShell();
         ShellTty tty = new ShellTty(Pty.shell(directory, 120, 30));
         shell = tty;
-        shellWidget = new JediTermWidget(settings);
+        shellWidget = new TerminalWidget(settings);
         shellWidget.setTtyConnector(tty);
         shellWidget.start();
         shellContainer.add(shellWidget, BorderLayout.CENTER);

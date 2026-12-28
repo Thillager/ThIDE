@@ -39,7 +39,7 @@ public class WordManagerDialog {
 		wordList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 		wordList.setBackground(t.background);
 		wordList.setForeground(t.foreground);
-		wordList.setFont(new Font("Consolas", Font.PLAIN, 13));
+		wordList.setFont(config.Fonts.ui("Consolas", Font.PLAIN, 13));
 
 		JScrollPane scroll = new JScrollPane(wordList);
 		scroll.setBorder(BorderFactory.createTitledBorder(

@@ -65,7 +65,7 @@ public class OutlinePanel extends JPanel {
         titleLabel.setBorder(new EmptyBorder(8, 6, 8, 6));
         titleLabel.setOpaque(false);
 
-        JButton closeBtn = new JButton("✕");
+        JButton closeBtn = new JButton(new SymbolIcon(SymbolIcon.Type.CLOSE, 12));
         closeBtn.setForeground(new Color(187, 187, 187));
         closeBtn.setOpaque(false);
         closeBtn.setContentAreaFilled(false);
@@ -95,7 +95,7 @@ public class OutlinePanel extends JPanel {
         tree.setRootVisible(false);
         tree.setOpaque(false);
         tree.setForeground(new Color(220, 220, 220));
-        tree.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        tree.setFont(config.Fonts.ui("Monospaced", Font.PLAIN, 12));
         tree.setBorder(new EmptyBorder(4, 0, 4, 0));
         tree.setRowHeight(20);
         tree.setCellRenderer(new OutlineTreeCellRenderer());
@@ -136,7 +136,7 @@ public class OutlinePanel extends JPanel {
         };
         buttonPanel.setOpaque(false);
 
-        JButton expandBtn = new JButton("⊞");
+        JButton expandBtn = new JButton(new SymbolIcon(SymbolIcon.Type.EXPAND, 14));
         expandBtn.setForeground(new Color(187, 187, 187));
         expandBtn.setOpaque(false);
         expandBtn.setContentAreaFilled(false);
@@ -462,13 +462,24 @@ public class OutlinePanel extends JPanel {
             setBorderSelectionColor(new Color(0, 0, 0, 0));
 
             if (userObj instanceof OutlineNode node) {
-                setText(node.label());
+                // Das erste Zeichen des Labels wählt das gezeichnete Symbol
+                String label = node.label();
+                SymbolIcon.Type symbol = switch (label.charAt(0)) {
+                    case '◇' -> SymbolIcon.Type.INTERFACE;
+                    case '●' -> SymbolIcon.Type.ENUM;
+                    case '▣' -> SymbolIcon.Type.RECORD;
+                    case '⊙' -> SymbolIcon.Type.METHOD;
+                    default  -> SymbolIcon.Type.CLASS;
+                };
+                setText(label.substring(2));
+                setIcon(new SymbolIcon(symbol, 12, node.type() == NodeType.CLASS ? COLOR_CLASS : COLOR_METHOD));
                 setForeground(node.type() == NodeType.CLASS ? COLOR_CLASS : COLOR_METHOD);
             } else {
+                setIcon(null);
                 setForeground(new Color(204, 204, 204));
             }
 
-            setFont(new Font("Monospaced", Font.PLAIN, 12));
+            setFont(config.Fonts.ui("Monospaced", Font.PLAIN, 12));
             setBorder(new EmptyBorder(1, 4, 1, 4));
             return this;
         }

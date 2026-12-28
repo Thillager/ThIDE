@@ -51,7 +51,7 @@ public class SettingsDialog {
 		content.setBorder(new EmptyBorder(15, 20, 10, 20));
 
 		// ── Schriftart & Schriftgröße ────────────────────────────
-		JPanel fontPanel = createSection("Editor-Schriftart & -größe / Font", 145);
+		JPanel fontPanel = createSection("Schriftart (IDE & Editor) / Editor-Größe", 145);
 		fontPanel.setLayout(new BoxLayout(fontPanel, BoxLayout.Y_AXIS));
 
 		String[] availableFonts = GraphicsEnvironment
@@ -61,6 +61,10 @@ public class SettingsDialog {
 		JComboBox<String> fontFamilyBox = new JComboBox<>(availableFonts);
 		String currentFontFamily = TIDEPreferences.getEditorFontFamily();
 		fontFamilyBox.setSelectedItem(currentFontFamily);
+		// Gespeicherte Schrift nicht installiert? Sonst bliebe zufällig der erste Eintrag gewählt.
+		if (!currentFontFamily.equals(fontFamilyBox.getSelectedItem())) {
+			fontFamilyBox.setSelectedItem(Font.MONOSPACED);
+		}
 		fontFamilyBox.setMaximumSize(new Dimension(280, 28));
 		fontFamilyBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 		fontFamilyBox.setBackground(currentTheme.backgroundLight);
@@ -238,7 +242,7 @@ public class SettingsDialog {
 			"<html>Eigenes FlatLaf-Theme (z.B. mit dem FlatLaf Theme Editor erstellt). "
 			+ "Ist hier ein Pfad gesetzt, hat er Vorrang vor dem IDE-Design oben.</html>");
 		flatLafHint.setForeground(currentTheme.foregroundDim);
-		flatLafHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		flatLafHint.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		flatLafHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		themePanel.add(Box.createVerticalStrut(6));
 		themePanel.add(flatLafHint);
@@ -246,7 +250,7 @@ public class SettingsDialog {
 		JLabel themeHint = new JLabel(
 			"<html>Änderungen wirken nach einem Neustart von TIDE.</html>");
 		themeHint.setForeground(currentTheme.foregroundDim);
-		themeHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		themeHint.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		themeHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		themePanel.add(Box.createVerticalStrut(6));
 		themePanel.add(themeHint);
@@ -271,7 +275,7 @@ public class SettingsDialog {
 		int currentDelay = TIDEPreferences.getAutocompleteDelay();
 		JLabel acLabel = new JLabel("Verzögerung: " + currentDelay + " ms");
 		acLabel.setForeground(currentTheme.foregroundDim);
-		acLabel.setFont(new Font("Consolas", Font.PLAIN, 13));
+		acLabel.setFont(config.Fonts.ui("Consolas", Font.PLAIN, 13));
 
 		JSlider acSlider = new JSlider(0, 1000, currentDelay);
 		acSlider.setBackground(currentTheme.background);
@@ -300,7 +304,7 @@ public class SettingsDialog {
 
 		JLabel completionModeLabel = new JLabel("Modus: ");
 		completionModeLabel.setForeground(currentTheme.foregroundDim);
-		completionModeLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+		completionModeLabel.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 13));
 
 		String OPT_WORD = "Einfach (wortbasiert)";
 		String OPT_LSP  = "Intelligent (Language Server Protocol)";
@@ -334,7 +338,7 @@ public class SettingsDialog {
 			+ "Datei automatisch im Hintergrund - ohne dass du etwas eintragen musst. Fortschritt siehst du "
 			+ "in der Konsole. Im wortbasierten Modus läuft niemals ein Server-Prozess.</html>");
 		completionHint.setForeground(currentTheme.foregroundDim);
-		completionHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		completionHint.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		completionHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		completionPanel.add(Box.createVerticalStrut(8));
 		completionPanel.add(completionHint);
@@ -375,7 +379,7 @@ public class SettingsDialog {
 
 		JLabel lblFps = new JLabel("Scroll Animations-FPS: ");
 		lblFps.setForeground(currentTheme.foreground);
-		lblFps.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+		lblFps.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 14));
 
 		Integer[] fpsOptions = { 60, 90, 144, 240 };
 		JComboBox<Integer> cbFps = new JComboBox<>(fpsOptions);
@@ -395,12 +399,12 @@ public class SettingsDialog {
 
 		JLabel lblSpeedDesc = new JLabel("Scroll-Geschwindigkeit: ");
 		lblSpeedDesc.setForeground(currentTheme.foreground);
-		lblSpeedDesc.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+		lblSpeedDesc.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 14));
 
 		int currentSpeed = TIDEPreferences.getScrollSpeed();
 		JLabel speedValueLabel = new JLabel(currentSpeed + "%");
 		speedValueLabel.setForeground(currentTheme.foregroundDim);
-		speedValueLabel.setFont(new Font("Consolas", Font.PLAIN, 13));
+		speedValueLabel.setFont(config.Fonts.ui("Consolas", Font.PLAIN, 13));
 		speedValueLabel.setPreferredSize(new Dimension(45, 20));
 
 		JSlider speedSlider = new JSlider(10, 250, currentSpeed);
@@ -424,7 +428,7 @@ public class SettingsDialog {
 		JLabel restartHint = new JLabel(
 			"<html>Hinweis: Nach Änderung der Scroll-FPS wird ein Neustart empfohlen.</html>");
 		restartHint.setForeground(currentTheme.foregroundDim);
-		restartHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		restartHint.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		restartHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		visualPanel.add(Box.createVerticalStrut(4));
 		visualPanel.add(restartHint);
@@ -440,7 +444,7 @@ public class SettingsDialog {
 
 		JLabel lblHw = new JLabel("Hardwarebeschleunigung: ");
 		lblHw.setForeground(currentTheme.foreground);
-		lblHw.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+		lblHw.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 14));
 
 		String[] hwOptions   = { "Automatisch", "Immer AN", "Immer AUS" };
 		String[] hwOptionKeys = { "auto", "on", "off" };
@@ -465,7 +469,7 @@ public class SettingsDialog {
 			"<html>Automatisch: AN bei installierter App, AUS beim JAR-Start.<br>" +
 			"Änderung wirkt nach Neustart von TIDE.</html>");
 		hwHint.setForeground(currentTheme.foregroundDim);
-		hwHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		hwHint.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		hwHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 		hwPanel.add(Box.createVerticalStrut(4));
 		hwPanel.add(hwHint);
@@ -478,7 +482,7 @@ public class SettingsDialog {
 
 		JLabel customRunLabel = new JLabel("Startbefehl:");
 		customRunLabel.setForeground(currentTheme.foregroundDim);
-		customRunLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+		customRunLabel.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 13));
 		customRunLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
 		JTextField customRunField = new JTextField(
@@ -492,7 +496,7 @@ public class SettingsDialog {
 			"Platzhalter: {project}, {file}, {filename}, {main}</html>"
 		);
 		customRunHint.setForeground(currentTheme.foregroundDim);
-		customRunHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		customRunHint.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		customRunHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 
 		customRunPanel.add(customRunLabel);
@@ -531,7 +535,7 @@ public class SettingsDialog {
 			int    savedMod   = TIDEPreferences.getHotkeyModifier(action, defaultMod);
 
 			JLabel descLabel = new JLabel(label);
-			descLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+			descLabel.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 12));
 			descLabel.setForeground(currentTheme.foregroundDim);
 
 			String initModText = "";
@@ -540,7 +544,7 @@ public class SettingsDialog {
 			if ((savedMod & InputEvent.ALT_DOWN_MASK)   != 0) initModText += "Alt+";
 
 			JTextField keyField = new JTextField(initModText + KeyEvent.getKeyText(savedKey));
-			keyField.setFont(new Font("Consolas", Font.BOLD, 12));
+			keyField.setFont(config.Fonts.ui("Consolas", Font.BOLD, 12));
 			keyField.setForeground(currentTheme.accent); // Nutzt das Farb-Highlight des Themes
 			keyField.setBackground(currentTheme.backgroundLight);
 			keyField.setCaretColor(currentTheme.accent);
@@ -613,17 +617,10 @@ public class SettingsDialog {
 		btnApply.addActionListener(e -> {
 				// Schriftart & Schriftgröße
 				String newFontFamily = (String) fontFamilyBox.getSelectedItem();
-				if (newFontFamily != null) {
-					TIDEPreferences.saveEditorFontFamily(newFontFamily);
-					if (editorManager != null) {
-						// Methode in EditorManager analog zu applyFontSizeToAllEditors(...) ergänzen:
-						// editorManager.applyFontFamilyToAllEditors(newFontFamily);
-					}
-				}
+				if (newFontFamily != null) TIDEPreferences.saveEditorFontFamily(newFontFamily);
 
-				int newSize = fontSlider.getValue();
-				TIDEPreferences.saveEditorFontSize(newSize);
-				if (editorManager != null) editorManager.applyFontSizeToAllEditors(newSize);
+				TIDEPreferences.saveEditorFontSize(fontSlider.getValue());
+
 				// Sprache
 				LanguageManager.Language selectedLang = (LanguageManager.Language) langBox.getSelectedItem();
 				LanguageManager.set(selectedLang);
@@ -632,10 +629,6 @@ public class SettingsDialog {
 				Locale.setDefault(locale);
 				JComponent.setDefaultLocale(locale);
 				if (editorManager != null) editorManager.updateUIWithLocale(locale);
-
-				// Schriftgröße
-				TIDEPreferences.saveEditorFontSize(newSize);
-				if (editorManager != null) editorManager.applyFontSizeToAllEditors(newSize);
 
 				// Design Speichern
 				TIDEPreferences.saveTheme((String) themeBox.getSelectedItem());
@@ -675,6 +668,8 @@ public class SettingsDialog {
 					TIDEPreferences.saveHotkeyModifier(entry.getKey(), entry.getValue());
 				}
 
+				config.Fonts.applyToOpenWindows();
+
 				if (onLanguageChanged != null) onLanguageChanged.run();
 
 				dialog.dispose();
@@ -711,7 +706,7 @@ public class SettingsDialog {
 		TitledBorder border = BorderFactory.createTitledBorder(
 			BorderFactory.createLineBorder(currentTheme.border, 1), title);
 		border.setTitleColor(currentTheme.foregroundDim);
-		border.setTitleFont(new Font("Segoe UI", Font.PLAIN, 12));
+		border.setTitleFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 12));
 		panel.setBorder(BorderFactory.createCompoundBorder(
 				border, new EmptyBorder(6, 8, 8, 8)));
 		return panel;

@@ -55,14 +55,14 @@ class AiSettingsPanel extends JPanel {
 		add(row(autoImport));
 
 		status.setForeground(theme.foregroundDim);
-		status.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+		status.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 11));
 		add(row(status));
 	}
 
 	private static JLabel label(String text, Theme theme) {
 		JLabel l = new JLabel(text);
 		l.setForeground(theme.foregroundDim);
-		l.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+		l.setFont(config.Fonts.ui("Segoe UI", Font.PLAIN, 13));
 		return l;
 	}
 

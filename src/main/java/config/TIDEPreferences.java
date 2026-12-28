@@ -168,7 +168,11 @@ public class TIDEPreferences {
 	}
 
 	public static String getEditorFontFamily() {
-		return prefs.get("editorFontFamily", "Consolas");
+		return prefs.get("editorFontFamily", TIDEProperties.EDITOR_FONT);
+	}
+
+	public static boolean hasEditorFontFamily() {
+		return prefs.get("editorFontFamily", null) != null;
 	}
 
 	public static void saveEditorFontFamily(String fontFamily) {

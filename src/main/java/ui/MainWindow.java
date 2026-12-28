@@ -186,6 +186,8 @@ public class MainWindow extends JFrame {
 				}
 			}
 
+			config.Fonts.installDefault();
+
 			// Ab hier NUR noch offiziell von FlatLaf dokumentierte Stil-Parameter
 			// (Eckenradius, Tab-Trenner, Toolbar-Rahmen) - keine einzelne Farbe
 			// wird mehr manuell nachträglich überschrieben. Panel-, Baum-,
@@ -330,7 +332,7 @@ public class MainWindow extends JFrame {
 		runModeSelector.setMaximumSize(new Dimension(100, 28));
 		runModeSelector.setToolTipText("Standard = normal ausführen | Debug = mit Debugger starten");
 
-		btnRun = new JButton("▶");
+		btnRun = new JButton(new SymbolIcon(SymbolIcon.Type.PLAY, 16));
 		btnRun.setForeground(new Color(0,255, 0));
 		btnRun.setFont(btnRun.getFont().deriveFont(Font.BOLD));
 
@@ -350,7 +352,7 @@ public class MainWindow extends JFrame {
 		btnTBuild.setForeground(new Color(100, 150, 255));
 		btnAbout.setForeground(t.foregroundDim);
 
-		JButton btnSettings = new JButton("⚙");
+		JButton btnSettings = new JButton(new SymbolIcon(SymbolIcon.Type.GEAR, 16));
 		btnSettings.addActionListener(e -> settingsDialog.show());
 
 		Color defaultBorderColor = UIManager.getColor("Button.borderColor");
@@ -418,7 +420,9 @@ public class MainWindow extends JFrame {
 		JMenuBar gitMenuBar = new JMenuBar();
 		gitMenuBar.setOpaque(false);
 		gitMenuBar.setBorder(null);
-		JMenu gitMenu = new JMenu("Git ▾");
+		JMenu gitMenu = new JMenu("Git");
+		gitMenu.setIcon(new SymbolIcon(SymbolIcon.Type.ARROW_DOWN, 12));
+		gitMenu.setHorizontalTextPosition(SwingConstants.LEFT);
 		gitMenu.setForeground(t.accent);
 		gitMenu.setFont(gitMenu.getFont().deriveFont(Font.BOLD));
 
