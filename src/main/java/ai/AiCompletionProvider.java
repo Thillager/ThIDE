@@ -1,5 +1,6 @@
 package ai;
 
+import editor.Indent;
 import org.fife.ui.autocomplete.Completion;
 import org.fife.ui.autocomplete.DefaultCompletionProvider;
 
@@ -118,6 +119,8 @@ public class AiCompletionProvider extends DefaultCompletionProvider {
 		if (mySession != session || model == null) return;
 		int count = suggestionCount.getAsInt();
 		long started = System.currentTimeMillis();
+		int tabSize = comp instanceof javax.swing.JTextArea area ? area.getTabSize() : 4;
+		int documentUnit = Indent.unit(prefix + suffix, 4, tabSize);
 		running = service.executor().submit(() -> {
 			List<Suggester.Variant> variants = Suggester.variants(count);
 			for (int i = 0; i < variants.size() && !Thread.currentThread().isInterrupted(); i++) {
@@ -126,7 +129,8 @@ public class AiCompletionProvider extends DefaultCompletionProvider {
 					String raw = service.client().generate(
 						Suggester.request(model, fileName, prefix, suffix, v, i + 1));
 					String cleaned = Suggester.clean(raw, prefix, suffix, v.singleLine());
-					String text = Suggester.isProse(cleaned, prefix, fileName) ? "" : cleaned;
+					String text = Suggester.isProse(cleaned, prefix, fileName) ? ""
+						: Indent.toTabsAfterFirstLine(cleaned, Indent.unit(cleaned, documentUnit, tabSize));
 					SwingUtilities.invokeLater(() -> {
 						if (mySession == session) lastRaw = raw;
 						deliver(comp, mySession, text);

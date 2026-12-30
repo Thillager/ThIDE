@@ -1,5 +1,6 @@
 package lsp;
 
+import editor.Indent;
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.TextEdit;
 import org.fife.ui.autocomplete.Completion;
@@ -103,6 +104,9 @@ public class LspCompletionProvider extends DefaultCompletionProvider {
 				.replace("$0", "");
 			}
 			if (text == null || text.isBlank()) continue;
+			int tabSize = textArea.getTabSize();
+			int unit = Indent.unit(text, Indent.unit(textArea.getText(), 4, tabSize), tabSize);
+			text = Indent.toTabsAfterFirstLine(text, unit);
 
 			result.add(new LspCompletion(this, text, item.getDetail(), item, client, textArea));
 		}

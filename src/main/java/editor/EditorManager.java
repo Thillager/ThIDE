@@ -284,7 +284,7 @@ public class EditorManager {
 
 		try {
 			String content = Files.readString(file.toPath());
-			RSyntaxTextArea textArea = new RSyntaxTextArea(20, 60);
+			RSyntaxTextArea textArea = new TabTextArea(20, 60);
 			textArea.setLocale(Locale.getDefault());
 			SwingUtilities.invokeLater(() -> installPopupLocalizationHook(textArea));
 			textArea.setText(content);

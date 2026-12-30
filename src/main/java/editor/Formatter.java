@@ -35,7 +35,7 @@ public class Formatter {
 
         String formatted;
         if (isPython) {
-            formatted = formatPython(text, tabSize);
+            formatted = formatPython(text, Indent.unit(text, 4, tabSize));
         } else if (isJavaLike) {
             formatted = formatJavaLike(text, tabSize, useTabs);
         } else {
@@ -194,48 +194,45 @@ public class Formatter {
         }
     }
 
-    private static String formatPython(String code, int tabSize) {
+    private static String formatPython(String code, int unit) {
         String[] lines = code.split("\n", -1);
         StringBuilder result = new StringBuilder(code.length() + 64);
+        String openQuote = null; // offener """- oder '''-String
 
         for (int i = 0; i < lines.length; i++) {
             String trimmedRight = trimRight(lines[i]);
-            String normalized = expandLeadingTabs(trimmedRight, tabSize);
-            result.append(normalized);
+            // Inhalt mehrzeiliger Strings nicht verändern
+            result.append(openQuote == null ? Indent.toTabs(trimmedRight, unit) : trimmedRight);
             if (i < lines.length - 1) result.append("\n");
+            openQuote = openTripleQuote(trimmedRight, openQuote);
         }
 
         return result.toString();
+    }
+
+    private static String openTripleQuote(String line, String open) {
+        for (int i = 0; i < line.length(); i++) {
+            if (line.charAt(i) == '\\') {
+                i++;
+            } else if (open != null) {
+                if (line.startsWith(open, i)) {
+                    i += 2;
+                    open = null;
+                }
+            } else if (line.charAt(i) == '#') {
+                break;
+            } else if (line.startsWith("\"\"\"", i) || line.startsWith("'''", i)) {
+                open = line.substring(i, i + 3);
+                i += 2;
+            }
+        }
+        return open;
     }
 
     private static String trimRight(String s) {
         int end = s.length();
         while (end > 0 && Character.isWhitespace(s.charAt(end - 1))) end--;
         return s.substring(0, end);
-    }
-
-    private static String expandLeadingTabs(String line, int tabSize) {
-        if (line.isEmpty() || line.charAt(0) == ' ') return line;
-        StringBuilder sb = new StringBuilder(line.length() + 16);
-        int col = 0;
-        int i = 0;
-        while (i < line.length()) {
-            char c = line.charAt(i);
-            if (c == '\t') {
-                int spaces = tabSize - (col % tabSize);
-                sb.append(" ".repeat(spaces));
-                col += spaces;
-                i++;
-            } else if (c == ' ') {
-                sb.append(' ');
-                col++;
-                i++;
-            } else {
-                sb.append(line, i, line.length());
-                break;
-            }
-        }
-        return sb.toString();
     }
 
     private static String stripTrailingWhitespace(String code) {

@@ -1,5 +1,6 @@
 package lsp;
 
+import editor.Indent;
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.TextEdit;
@@ -40,8 +41,12 @@ class LspCompletion extends BasicCompletion {
 		List<Edit> result = new ArrayList<>();
 		try {
 			for (TextEdit edit : edits) {
-				result.add(new Edit(offset(edit.getRange().getStart()), offset(edit.getRange().getEnd()),
-						edit.getNewText().replace("\r", "")));
+				String text = edit.getNewText().replace("\r", "");
+				int tabSize = textArea.getTabSize();
+				int unit = Indent.unit(textArea.getText(), 4, tabSize);
+				text = edit.getRange().getStart().getCharacter() == 0
+						? Indent.toTabs(text, unit) : Indent.toTabsAfterFirstLine(text, unit);
+				result.add(new Edit(offset(edit.getRange().getStart()), offset(edit.getRange().getEnd()), text));
 			}
 			result.sort(Comparator.comparingInt(Edit::start).reversed());
 			textArea.beginAtomicEdit();
